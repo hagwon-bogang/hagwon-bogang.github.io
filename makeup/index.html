@@ -112,6 +112,20 @@ const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c
   input, textarea { display:block; width:100%; margin-top:8px; padding:12px; font:inherit; font-weight:400; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink); }
   input::placeholder, textarea::placeholder { color:#a3a3a3; }
   .note { color:var(--muted); font-size:13px; margin:12px 0 0; }
+  /* 내 신청: 결과를 전화 없이 여기서 본다 */
+  .my { margin:16px 0 0; }
+  .my h2 { margin:0 0 8px; font-size:15px; color:var(--sub); font-weight:500; }
+  .mine { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 16px; }
+  .mine + .mine { margin-top:8px; }
+  .mine b { font-weight:600; }
+  .mine ul { list-style:none; margin:8px 0 0; padding:0; }
+  .mine li { display:flex; align-items:center; gap:8px; padding:4px 0; font-variant-numeric:tabular-nums; }
+  .mine li span { flex:1; }
+  .tagp { flex:none; font-size:13px; padding:2px 8px; border-radius:6px; background:var(--raised); color:var(--sub); }
+  .tagp.ok { background:var(--accent); color:#fff; }
+  .tagp.off { color:var(--muted); }
+  .linkbtn { margin:8px 0 0; min-height:44px; padding:0 12px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink); cursor:pointer; font-size:15px; }
+  .linkbtn.bad { color:var(--bad); }
   .error { color:var(--bad); font-weight:500; margin:12px 0 0; }
   .dock { position:fixed; left:0; right:0; bottom:0; background:var(--card); border-top:1px solid var(--line); padding:12px 20px calc(12px + env(safe-area-inset-bottom)); }
   .dock-in { max-width:520px; margin:0 auto; display:flex; align-items:center; gap:12px; }
@@ -142,6 +156,8 @@ const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c
   <p class="notice" id="notice" hidden></p>
   <a class="other" id="other" hidden><span id="otherText"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
 
+  <section class="my" id="my" aria-label="내 신청" hidden></section>
+
   <div class="state" id="state" role="status">
     <img class="art" id="stateArt" alt="" width="160" height="160">
     <span id="stateText">불러오는 중입니다</span>
@@ -171,6 +187,7 @@ const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c
     <ul id="accepted"></ul>
     <p class="warn" id="rejected" hidden></p>
     <p id="doneNote"></p>
+    <button class="linkbtn" id="myLink" type="button" hidden>결과 확인 주소 복사</button>
   </section>
 </main>
 
@@ -396,10 +413,15 @@ $("form").addEventListener("submit", async (ev) => {
     const base = { p_code: ACADEMY_CODE, p_name: name, p_phone: phone, p_memo: f.memo.value, p_picks: picks };
     const r = TERM ? await rpc("submit_term", { ...base, p_weekly: weekly }) : await rpc("submit_booking", base);
     sent = true;
+    addMy(r.batch); loadMy();
+    if (r.batch) { $("myLink").hidden = false; $("myLink").onclick = async () => {
+      const u = location.origin + location.pathname + (LINK ? LINK + "&" : "?") + "my=" + r.batch;
+      try { await navigator.clipboard.writeText(u); $("myLink").textContent = "복사했습니다"; } catch { prompt("이 주소를 복사해 두세요", u); }
+    }; }
     $("who").textContent = r.name + " 학생" + (TERM ? " · 주 " + weekly + "회" : "");
     $("doneTitle").textContent = TERM ? (r.replaced ? "새 응답으로 바꿔 접수했습니다" : "응답이 접수되었습니다") : "신청이 접수되었습니다";
-    $("doneNote").textContent = TERM ? "원장님이 시간을 정해 남겨 주신 번호로 연락드립니다. 다시 보내시면 새 응답으로 바뀝니다. 이 창은 닫으셔도 됩니다"
-      : "원장님이 이 중 한 시간을 확정해 남겨 주신 번호로 연락드립니다. 이 창은 닫으셔도 됩니다";
+    $("doneNote").textContent = TERM ? "정해진 시간은 이 휴대폰으로 같은 주소를 다시 열면 맨 위 '내 신청'에 나옵니다. 다시 보내시면 새 응답으로 바뀝니다"
+      : "원장님이 이 중 한 시간을 확정합니다. 결과는 이 휴대폰으로 같은 주소를 다시 열면 맨 위 '내 신청'에 나오고, 전날까지는 거기서 취소할 수 있습니다";
     $("accepted").replaceChildren(...r.accepted.map((p) => el("li", label(p))));
     $("rejected").textContent = r.rejected.length ? "방금 마감되어 빠진 시간: " + r.rejected.map(label).join(", ") : "";
     $("rejected").hidden = !r.rejected.length;
@@ -412,10 +434,61 @@ $("form").addEventListener("submit", async (ev) => {
   }
 });
 
+// --- 내 신청: 신청할 때 받은 번호를 이 기기에 적어 두고, 그 번호로 결과를 본다 ---
+const MYKEY = "makeup-my-" + SUPABASE_URL + "-" + ACADEMY_CODE;
+const myIds = () => { try { return JSON.parse(localStorage.getItem(MYKEY) || "[]"); } catch { return []; } };
+function addMy(id) {
+  if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(id || "")) return;
+  try { localStorage.setItem(MYKEY, JSON.stringify([id, ...myIds().filter((x) => x !== id)].slice(0, 10))); } catch {}
+}
+addMy(new URLSearchParams(location.search).get("my"));
+async function loadMy() {
+  const ids = myIds();
+  if (!ids.length || document.hidden) return;
+  let r; try { r = await rpc("get_my", { p_code: ACADEMY_CODE, p_batches: ids }); } catch { return; }
+  const box = $("my"), groups = new Map();
+  for (const x of r.bookings) { if (!groups.has(x.batch)) groups.set(x.batch, { name: x.name, items: [] }); groups.get(x.batch).items.push(x); }
+  const terms = new Map();
+  for (const x of r.term) { if (!terms.has(x.batch)) terms.set(x.batch, { name: x.name, weekly: x.weekly, items: [] }); terms.get(x.batch).items.push(x); }
+  box.replaceChildren();
+  box.hidden = !groups.size && !terms.size;
+  if (box.hidden) return;
+  box.append(el("h2", "내 신청"));
+  const line = (text, tag, cls) => { const li = el("li"); li.append(el("span", text), el("i", tag, "tagp" + (cls ? " " + cls : ""))); li.lastChild.style.fontStyle = "normal"; return li; };
+  for (const [batch, g] of groups) {
+    const card = el("div", null, "mine"), ul = el("ul"), fixed = g.items.filter((x) => x.status === "확정");
+    card.append(el("b", g.name + " 학생 보강"));
+    const when = (x) => md(x.date) + " " + DAY_FULL[x.day] + " " + x.time;
+    if (fixed.length) for (const x of fixed) ul.append(line(when(x), "확정", "ok"));
+    else if (g.items.every((x) => x.status === "취소")) ul.append(line("취소되었습니다", "취소", "off"));
+    else for (const x of g.items.filter((x) => x.status === "신청")) ul.append(line(when(x), "확인 중"));
+    card.append(ul);
+    if (g.items.some((x) => x.canCancel)) {
+      const b = el("button", fixed.length ? "이 보강 취소" : "신청 취소", "linkbtn bad"); b.type = "button";
+      b.onclick = async () => {
+        if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "한 번 더 누르면 취소됩니다"; return; }
+        b.disabled = true;
+        try { await rpc("cancel_my", { p_code: ACADEMY_CODE, p_batch: batch }); } catch (e) { b.textContent = e.message; return; }
+        lastJson = ""; loadMy(); load();
+      };
+      card.append(b);
+    } else if (g.items.some((x) => x.status !== "취소")) card.append(el("p", "당일 변경은 학원으로 연락해 주세요", "note"));
+    box.append(card);
+  }
+  for (const g of terms.values()) {
+    const card = el("div", null, "mine"), ul = el("ul"), got = g.items.filter((x) => x.assigned);
+    card.append(el("b", g.name + " 학생 수업 시간 · 주 " + g.weekly + "회"));
+    for (const x of got.length ? got : g.items) ul.append(line(DAY_FULL[x.day] + " " + x.time, x.assigned ? "정해짐" : "확인 중", x.assigned ? "ok" : ""));
+    card.append(ul); box.append(card);
+  }
+}
+
 if (SUPABASE_URL.startsWith("여기에")) {
   $("stateText").textContent = "주소가 완전하지 않습니다. 학원에서 받은 주소를 그대로 다시 눌러 주세요";
 } else {
-  load();
+  load(); loadMy();
+  setInterval(loadMy, 20000);
+  document.addEventListener("visibilitychange", loadMy);
   setInterval(load, 3000);                                   // 원장이 정원을 바꾸면 따라간다
   document.addEventListener("visibilitychange", load);       // 폰 화면을 다시 켰을 때
   if ("BroadcastChannel" in window) new BroadcastChannel("makeup-" + ACADEMY_CODE).onmessage = load;

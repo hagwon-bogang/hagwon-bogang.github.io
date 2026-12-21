@@ -316,6 +316,7 @@ const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c
               <li><span>들어온 신청에서 시간을 하나 확정하면 일정 달력에 올라갑니다</span></li>
             </ol>
           </div>
+          <div class="card" id="pcBox" hidden><h2>학부모가 취소한 보강</h2><p class="sub">확정했던 시간이 비었습니다. 따로 연락할 필요는 없습니다</p><div id="pcList"></div></div>
           <div class="stack" id="reqs"></div>
           <details class="done" id="doneBox" hidden><summary id="doneSum"></summary><div class="stack" id="doneReqs"></div></details>
         </div>
@@ -678,6 +679,9 @@ function renderInbox() {
   if (!fresh && all.length === doneN) box.append(board.list.length
     ? emptyCard("inbox", "확인할 신청을 모두 처리했습니다", "새 신청이 오면 여기에 바로 나타납니다")
     : emptyCard("inbox", "아직 들어온 신청이 없습니다", "설정에서 학부모용 주소를 복사해 보내 주세요"));
+  // 확정해 둔 보강을 학부모가 취소하면 원장이 놓치지 않게 위에 띄운다 (날짜가 지나면 사라진다)
+  const pc = board.list.filter((x) => x.byParent && x.wasConfirmed && upcoming(x)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  $("pcBox").hidden = !pc.length; $("pcList").replaceChildren(...pc.map((x) => { const r = el("div", null, "row2"); r.append(el("b", whenOf(x)), el("span", x.name)); return r; }));
   const next = $("next"); next.replaceChildren();
   for (const x of sched.slice(0, 5)) { const r = el("div", null, "row2"); r.append(el("b", whenOf(x)), el("span", x.name)); next.append(r); }
   if (!sched.length) next.append(el("p", "확정된 보강이 없습니다", "muted"));
@@ -697,7 +701,7 @@ function bookingRow(x, title) {
   const row = el("div", null, "pick" + (x.status === "확정" ? " ok" : x.status === "취소" ? " off" : ""));
   const st = el("span", null, "st");
   if (x.status === "확정") st.append(icon("check"));
-  st.append(x.status === "신청" ? (upcoming(x) ? "확인 전" : "지난 신청") : x.status === "확정" ? "확정" : "취소됨");
+  st.append(x.status === "신청" ? (upcoming(x) ? "확인 전" : "지난 신청") : x.status === "확정" ? "확정" : x.byParent ? "학부모 취소" : "취소됨");
   row.append(el("span", title, "when"), st);
   if (x.status === "신청") {
     const yes = btn("이 시간으로 확정", "main sm", "check");
@@ -850,6 +854,11 @@ function renderTerm() {
     const ul = el("ul", null, "chips"); for (const p of s.picks) ul.append(chip(p, slotText(p)));
     card.append(head, ul);
     if (s.memo) card.append(el("p", s.memo, "memo"));
+    if (n) {   // 배정된 시간을 문자로 알린다 (휴대폰에서 문자 앱이 열린다)
+      const m = el("a", null, "btn sm"); m.append(icon("msg"), el("span", "배정 안내 문자"));
+      m.href = "sms:" + digits(s.phone) + "?&body=" + encodeURIComponent("[" + board.academy + "] " + s.name + " 학생 수업 시간이 " + s.picks.filter((p) => p.assigned).map(slotText).join(", ") + "(으)로 정해졌습니다.");
+      card.append(m);
+    }
     const rm = twice(btn("이 응답 빼기", "bad sm"), "한 번 더 누르면 뺍니다", async () => {
       for (const batch of new Set(s.picks.map((p) => p.batch))) await act("remove_term", { p_batch: batch }, true);
     });

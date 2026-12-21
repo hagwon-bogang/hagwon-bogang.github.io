@@ -41,6 +41,7 @@ create table if not exists booking (
 alter table booking add column if not exists batch uuid;                 -- 한 번에 보낸 신청 묶음
 alter table booking add column if not exists lesson_date date;           -- 실제 보강 날짜
 alter table booking add column if not exists confirmed_at timestamptz;   -- 원장이 확정한 시각
+alter table booking add column if not exists by_parent boolean not null default false;  -- 학부모가 스스로 취소했는지
 create index if not exists booking_academy_created on booking (academy_id, created_at);
 
 alter table academy add column if not exists weeks int not null default 4;                  -- 보강을 몇 주 뒤까지 받을지
@@ -237,7 +238,7 @@ begin
     '새 보강 신청이 들어왔습니다 (' || to_char((acc->0->>'date')::date, 'FMMM/FMDD') || ' ' || (acc->0->>'day') || ' ' || (acc->0->>'time')
     || case when jsonb_array_length(acc) > 1 then ' 외 ' || (jsonb_array_length(acc) - 1) || '개' else '' end
     || '). 원장 화면에서 확인해 주세요.');
-  return jsonb_build_object('accepted', acc, 'rejected', rej, 'name', v_name);
+  return jsonb_build_object('accepted', acc, 'rejected', rej, 'name', v_name, 'batch', v_batch);
 end $$;
 
 -- 수업 시간 조사 응답. 같은 이름·연락처로 다시 보내면 앞서 보낸 것(배정 전)을 새 것으로 바꾼다
@@ -292,7 +293,46 @@ begin
 
   perform mk_notify(a.notify_topic, a.name || ' 수업 시간 조사',
     '새 수업 시간 응답이 들어왔습니다 (' || jsonb_array_length(acc) || '개 시간). 원장 화면에서 확인해 주세요.');
-  return jsonb_build_object('accepted', acc, 'rejected', rej, 'name', v_name, 'replaced', n_old > 0);
+  return jsonb_build_object('accepted', acc, 'rejected', rej, 'name', v_name, 'replaced', n_old > 0, 'batch', v_batch);
+end $$;
+
+-- 학부모가 자기 신청의 결과를 본다. 신청할 때 받은 번호(batch)를 아는 사람에게만 보인다.
+-- 이름·전화번호로 찾게 하지 않는다: 남이 아이 이름과 번호만 알아도 일정을 볼 수 있게 되기 때문이다
+create or replace function get_my(p_code text, p_batches jsonb)
+returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
+declare a academy; today date := (now() at time zone 'Asia/Seoul')::date; ids uuid[];
+begin
+  select * into a from academy where code = p_code;
+  if not found then raise exception '학원을 찾을 수 없습니다.'; end if;
+  select coalesce(array_agg(x::uuid), '{}') into ids from (
+    select x from jsonb_array_elements_text(case when jsonb_typeof(p_batches) = 'array' then p_batches else '[]'::jsonb end) x
+    where x ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' limit 20) t;
+  return jsonb_build_object(
+    'bookings', (select coalesce(jsonb_agg(jsonb_build_object(
+        'batch', b.batch, 'name', b.student_name, 'date', to_char(b.lesson_date, 'YYYY-MM-DD'), 'day', b.slot_day, 'time', b.slot_time,
+        'status', case when b.cancelled then '취소' when b.confirmed_at is not null then '확정' else '신청' end,
+        'canCancel', not b.cancelled and b.lesson_date > today) order by b.lesson_date, b.slot_time), '[]'::jsonb)
+      from booking b where b.academy_id = a.id and b.batch = any(ids) and b.lesson_date >= today),
+    'term', (select coalesce(jsonb_agg(jsonb_build_object(
+        'batch', p.batch, 'name', p.student_name, 'weekly', p.weekly, 'day', p.slot_day, 'time', p.slot_time, 'assigned', p.assigned)
+        order by array_position(array['월','화','수','목','금','토','일'], p.slot_day), p.slot_time), '[]'::jsonb)
+      from term_pick p where p.academy_id = a.id and p.batch = any(ids) and not p.cancelled and p.created_at >= a.term_started_at)
+  );
+end $$;
+
+-- 학부모가 스스로 취소한다. 당일 것은 막는다(급한 변경은 전화로). 원장에게 알림이 간다
+create or replace function cancel_my(p_code text, p_batch uuid)
+returns jsonb language plpgsql security definer set search_path to 'public' as $$
+declare a academy; today date := (now() at time zone 'Asia/Seoul')::date; n int;
+begin
+  select * into a from academy where code = p_code;
+  if not found then raise exception '학원을 찾을 수 없습니다.'; end if;
+  update booking set cancelled = true, by_parent = true
+    where academy_id = a.id and batch = p_batch and not cancelled and lesson_date > today;
+  get diagnostics n = row_count;
+  if n = 0 then raise exception '취소할 수 있는 신청이 없습니다. 당일 보강은 학원으로 연락해 주세요.'; end if;
+  perform mk_notify(a.notify_topic, a.name || ' 보강 취소', '학부모가 보강 신청을 취소했습니다. 원장 화면에서 확인해 주세요.');
+  return jsonb_build_object('cancelled', n);
 end $$;
 
 -- 6. 원장 화면 -------------------------------------------------------------
@@ -330,7 +370,8 @@ begin
                select b.id, b.batch, to_char(b.created_at at time zone 'Asia/Seoul', 'FMMM/FMDD HH24:MI') as at,
                       b.student_name as name, b.phone, b.slot_day as day, b.slot_time as time,
                       to_char(b.lesson_date, 'YYYY-MM-DD') as date, b.memo,
-                      case when b.cancelled then '취소' when b.confirmed_at is not null then '확정' else '신청' end as status
+                      case when b.cancelled then '취소' when b.confirmed_at is not null then '확정' else '신청' end as status,
+                      b.by_parent as "byParent", b.confirmed_at is not null as "wasConfirmed"
                from booking b where b.academy_id = a.id and b.lesson_date >= m0
                order by b.id desc limit 500) r),
     'newestId', (select coalesce(max(id), 0) from booking b where b.academy_id = a.id)
@@ -423,7 +464,7 @@ begin
   if b.cancelled and mk_left(a.id, b.lesson_date, b.slot_time) <= 0 then
     raise exception '그 시간은 이미 자리가 찼습니다. 정원을 늘린 뒤 되돌려 주세요.';
   end if;
-  update booking set cancelled = false, confirmed_at = null where id = b.id;
+  update booking set cancelled = false, confirmed_at = null, by_parent = false where id = b.id;
   return get_admin_board(p_code, p_key);
 end $$;
 
@@ -565,5 +606,7 @@ grant execute on function
   assign_term(text, text, bigint, boolean),
   remove_term(text, text, uuid),
   new_term(text, text),
-  register_academy(text, text)
+  register_academy(text, text),
+  get_my(text, jsonb),
+  cancel_my(text, uuid)
   to anon, authenticated;
