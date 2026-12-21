@@ -617,6 +617,7 @@ function twice(b, armedLabel, run) {
 }
 
 function render() {
+  if (typeof showLinks === "function") showLinks();
   applyKind(board.kind);
   $("academy").textContent = board.academy;
   $("footRange").textContent = md(board.today) + " ~ " + md(board.until);
@@ -945,7 +946,11 @@ $("topicTest").onclick = async () => {
 };
 const parentUrl = location.origin + location.pathname.replace(/admin\/?(index\.html)?$/, "") + LINK;
 const termUrl = parentUrl + (LINK ? "&term" : "?term");
-$("link").value = parentUrl; $("tLink").value = termUrl;
+// 주소 끝에 학원 이름을 붙인다(보이기만 하는 표시. 화면의 학원 이름은 저장소에서 온다). 한글이 주소 인식을 끊는 앱에서도 열리도록 맨 끝에 둔다
+const named = (u) => (board && board.academy ? u + (u.includes("?") ? "&" : "?") + "학원=" + board.academy.replace(/[\s&?#=%+]/g, "") : u);
+const invite = (u, what) => (board && board.academy ? "[" + board.academy + "] " + what + " 링크입니다\n" : "") + named(u);
+const showLinks = () => { $("link").value = named(parentUrl); $("tLink").value = named(termUrl); };
+showLinks();
 $("gGrid").onclick = () => show("grid");
 $("nextAll").onclick = () => show("plan");
 async function copyText(text, s, back) {
@@ -954,9 +959,9 @@ async function copyText(text, s, back) {
   s.textContent = "복사했습니다"; setTimeout(() => { s.textContent = back; }, 2000);
 }
 // await 뒤에는 currentTarget 이 비므로 글자 칸을 먼저 잡아 둔다
-$("copy").onclick = (ev) => copyText(parentUrl, ev.currentTarget.querySelector("span"), "복사");
-$("gCopy").onclick = (ev) => copyText(parentUrl, ev.currentTarget.querySelector("span"), "주소 복사");
-$("tCopy").onclick = (ev) => copyText(termUrl, ev.currentTarget.querySelector("span"), "복사");
+$("copy").onclick = (ev) => copyText(invite(parentUrl, "보강 신청"), ev.currentTarget.querySelector("span"), "복사");
+$("gCopy").onclick = (ev) => copyText(invite(parentUrl, "보강 신청"), ev.currentTarget.querySelector("span"), "주소 복사");
+$("tCopy").onclick = (ev) => copyText(invite(termUrl, (board.term && board.term.title) || "수업 시간 조사"), ev.currentTarget.querySelector("span"), "복사");
 $("tCopyTable").onclick = (ev) => copyText(studentRows().map((r) => r.map((v) => String(v == null ? "" : v).replace(/[\t\r\n]+/g, " ")).join("\t")).join("\n"), ev.currentTarget.querySelector("span"), "구글 시트용 복사");
 document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
 setInterval(poll, 15000);
