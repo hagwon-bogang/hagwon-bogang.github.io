@@ -80,6 +80,15 @@ create table if not exists term_pick (
   created_at   timestamptz not null default now()
 );
 create index if not exists term_pick_academy on term_pick (academy_id, created_at);
+-- 끝낸 조사. 이름과 기간만 적어 두고, 응답은 term_pick 에 그대로 있다 (그 기간에 들어온 것이 그 조사의 응답)
+create table if not exists term_round (
+  id         bigint generated always as identity primary key,
+  academy_id uuid not null references academy(id) on delete cascade,
+  title      text not null default '',
+  started_at timestamptz not null,
+  ended_at   timestamptz not null default now()
+);
+alter table term_round add column if not exists restored boolean not null default false;  -- 되돌려서 다시 지금 조사가 된 것 (목록에서 뺀다)
 
 -- 2. 표를 직접 만지는 길을 막는다 (정책 없음 = 아무도 못 읽고 못 쓴다) -----------
 alter table academy   enable row level security;
@@ -88,7 +97,8 @@ alter table booking   enable row level security;
 alter table day_off   enable row level security;
 alter table term_slot enable row level security;
 alter table term_pick enable row level security;
-revoke all on academy, slot, booking, day_off, term_slot, term_pick from anon, authenticated;
+alter table term_round enable row level security;
+revoke all on academy, slot, booking, day_off, term_slot, term_pick, term_round from anon, authenticated;
 
 -- 3. 안에서만 쓰는 함수 -------------------------------------------------------
 create or replace function mk_admin(p_code text, p_key text)
@@ -386,7 +396,16 @@ begin
                         p.student_name as name, p.phone, p.memo, p.weekly, p.slot_day as day, p.slot_time as time, p.assigned
                  from term_pick p where p.academy_id = a.id and not p.cancelled and p.created_at >= a.term_started_at
                  order by p.id) r),
-      'pastCount', (select count(distinct batch) from term_pick p where p.academy_id = a.id and p.created_at < a.term_started_at))
+      'pastCount', (select count(distinct batch) from term_pick p where p.academy_id = a.id and p.created_at < a.term_started_at),
+      -- 끝낸 조사 목록 (최근 것부터)
+      'rounds', (select coalesce(jsonb_agg(row_to_json(x) order by x.id desc), '[]'::jsonb) from (
+         select r.id, r.title, to_char(r.started_at at time zone 'Asia/Seoul', 'YYYY-MM-DD') as "from",
+                to_char(r.ended_at at time zone 'Asia/Seoul', 'YYYY-MM-DD') as "to",
+                (select count(distinct p.student_name || regexp_replace(p.phone, '[^0-9]', '', 'g')) from term_pick p
+                   where p.academy_id = a.id and not p.cancelled and p.created_at >= r.started_at and p.created_at < r.ended_at) as students,
+                (select count(*) from term_pick p where p.academy_id = a.id and not p.cancelled and p.assigned
+                   and p.created_at >= r.started_at and p.created_at < r.ended_at) as assigned
+         from term_round r where r.academy_id = a.id and not r.restored order by r.id desc limit 30) x))
   );
 end $$;
 
@@ -557,13 +576,51 @@ begin
   return get_admin_board(p_code, p_key);
 end $$;
 
--- 새 조사 시작: 지금까지의 응답은 보관하고 표를 비운다. 시간과 정원은 그대로 둔다
+-- 새 조사 시작: 지금 조사를 이름·기간과 함께 "지난 조사"로 넘기고 표를 비운다. 조사는 닫히고 이름은 비워진다.
+-- 시간과 정원은 그대로 둔다. 응답이 하나도 없으면 넘길 것이 없으니 비우기만 한다
 create or replace function new_term(p_code text, p_key text)
 returns jsonb language plpgsql security definer set search_path to 'public' as $$
-declare a academy;
+declare a academy; t timestamptz := clock_timestamp();
 begin
   a := mk_admin(p_code, p_key);
-  update academy set term_started_at = clock_timestamp() where id = a.id;
+  if exists (select 1 from term_pick p where p.academy_id = a.id and not p.cancelled and p.created_at >= a.term_started_at) then
+    insert into term_round (academy_id, title, started_at, ended_at) values (a.id, a.term_title, a.term_started_at, t);
+  end if;
+  update academy set term_started_at = t, term_open = false, term_title = '' where id = a.id;
+  return get_admin_board(p_code, p_key);
+end $$;
+
+-- 지난 조사 하나의 응답 (엑셀로 다시 받을 때)
+create or replace function get_term_round(p_code text, p_key text, p_id bigint)
+returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
+declare a academy; r term_round;
+begin
+  a := mk_admin(p_code, p_key);
+  select * into r from term_round where id = p_id and academy_id = a.id and not restored;
+  if not found then raise exception '지난 조사를 찾을 수 없습니다.'; end if;
+  return jsonb_build_object('title', r.title,
+    'picks', (select coalesce(jsonb_agg(row_to_json(x) order by x.id), '[]'::jsonb) from (
+       select p.id, p.batch, to_char(p.created_at at time zone 'Asia/Seoul', 'FMMM/FMDD HH24:MI') as at,
+              p.student_name as name, p.phone, p.memo, p.weekly, p.slot_day as day, p.slot_time as time, p.assigned
+       from term_pick p where p.academy_id = a.id and not p.cancelled
+         and p.created_at >= r.started_at and p.created_at < r.ended_at order by p.id) x));
+end $$;
+
+-- 되돌리기: 실수로 새 조사를 시작했을 때, 바로 앞 조사를 다시 지금 조사로 가져온다.
+-- 새 조사에 이미 응답이 들어왔으면 섞이므로 막는다
+create or replace function restore_term(p_code text, p_key text, p_id bigint)
+returns jsonb language plpgsql security definer set search_path to 'public' as $$
+declare a academy; r term_round;
+begin
+  a := mk_admin(p_code, p_key);
+  select * into r from term_round where academy_id = a.id and not restored order by id desc limit 1;
+  if not found or r.id <> p_id then raise exception '가장 최근에 끝낸 조사만 되돌릴 수 있습니다.'; end if;
+  if exists (select 1 from term_pick p where p.academy_id = a.id and not p.cancelled and p.created_at >= a.term_started_at) then
+    raise exception '지금 조사에 이미 응답이 있어 되돌릴 수 없습니다. 지금 조사를 먼저 끝내 주세요.';
+  end if;
+  update academy set term_started_at = r.started_at, term_title = r.title, term_open = false where id = a.id;
+  -- 지우지 않고 표시만 한다 (설치 글에 지우는 명령이 있으면 Supabase 가 경고 창을 띄워 원장님이 놀란다)
+  update term_round set restored = true where id = r.id;
   return get_admin_board(p_code, p_key);
 end $$;
 
@@ -608,5 +665,7 @@ grant execute on function
   new_term(text, text),
   register_academy(text, text),
   get_my(text, jsonb),
+  get_term_round(text, text, bigint),
+  restore_term(text, text, bigint),
   cancel_my(text, uuid)
   to anon, authenticated;

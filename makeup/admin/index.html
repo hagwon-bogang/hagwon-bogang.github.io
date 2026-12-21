@@ -199,6 +199,9 @@ const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c
   .ad { display:flex; align-items:center; gap:12px; margin:16px 0 0; padding:12px 16px; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); text-decoration:none; }
   .ad img { width:48px; height:48px; flex:none; border-radius:8px; object-fit:cover; }
   .ad small { display:block; font-size:12px; color:var(--muted); } .ad b { font-weight:500; }
+  .round { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:12px 0; border-top:1px solid var(--line); }
+  .round:first-child { border-top:0; }
+  .round > div { flex:1; min-width:200px; } .round b { display:block; font-weight:600; } .round .muted { font-size:14px; font-variant-numeric:tabular-nums; }
   .mc .tag i { font-style:normal; }
   .mc .tag.ok { background:var(--accent); color:#fff; }
   .mc .tag.new { background:var(--accent-soft); color:var(--accent); }
@@ -388,10 +391,15 @@ const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c
       </div>
       <div class="stack" id="tStudents"></div>
       <div class="card" style="margin-top:32px">
-        <h2>새 조사 시작</h2>
-        <p class="sub">지금까지 받은 응답을 보관하고 표를 비웁니다. 시간과 정원은 그대로 남습니다. 엑셀로 먼저 받아 두세요</p>
-        <p class="muted" id="tPast"></p>
-        <button class="btn bad" id="tNew" type="button" style="margin-top:12px"><span>응답 비우고 새로 받기</span></button>
+        <h2>이번 조사 끝내고 새로 시작</h2>
+        <p class="sub">학기가 바뀌면 누릅니다. 지금 응답은 아래 <b>지난 조사</b>로 옮겨져 언제든 엑셀로 다시 받을 수 있고, 표는 비워집니다. 시간과 정원은 그대로 남습니다</p>
+        <button class="btn bad" id="tNew" type="button" style="margin-top:12px"><span>이번 조사 끝내기</span></button>
+        <p class="muted" id="tPast" role="status"></p>
+      </div>
+      <div class="card" id="roundBox" style="margin-top:16px" hidden>
+        <h2>지난 조사</h2>
+        <p class="sub">끝낸 조사가 학기별로 모여 있습니다. 잘못 끝냈다면 맨 위 조사의 <b>되돌리기</b>를 누르세요</p>
+        <div id="rounds"></div>
       </div>
     </section>
 
@@ -567,9 +575,9 @@ const whenOf = (x) => md(x.date) + " " + x.day + " " + x.time;
 const smsHref = (x) => "sms:" + digits(x.phone) + "?&body=" + encodeURIComponent(
   "[" + board.academy + "] " + x.name + " 학생 보강이 " + md(x.date) + " " + (DAY_FULL[x.day] || x.day) + " " + x.time + "로 확정되었습니다.");
 // 수업 시간 조사: 같은 이름·연락처의 응답을 한 학생으로 묶는다
-function students() {
+function students(picks = board.term.picks) {
   const m = new Map();
-  for (const p of board.term.picks) {
+  for (const p of picks) {
     const k = p.name + " " + digits(p.phone);
     if (!m.has(k)) m.set(k, { name: p.name, phone: p.phone, weekly: p.weekly, memo: p.memo, at: p.at, picks: [] });
     const s = m.get(k); s.picks.push(p); s.weekly = p.weekly; s.at = p.at; if (p.memo) s.memo = p.memo;
@@ -586,8 +594,8 @@ function download(name, rows) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 const slotText = (p) => p.day + " " + p.time;
-const studentRows = () => [["학생", "연락처", "주 횟수", "배정된 시간", "가능하다고 한 시간", "남긴 말", "보낸 때"],
-  ...students().map((s) => [s.name, phoneText(s.phone), s.weekly, s.picks.filter((p) => p.assigned).map(slotText).join(", "), s.picks.map(slotText).join(", "), s.memo, s.at])];
+const studentRows = (picks) => [["학생", "연락처", "주 횟수", "배정된 시간", "가능하다고 한 시간", "남긴 말", "보낸 때"],
+  ...students(picks).map((s) => [s.name, phoneText(s.phone), s.weekly, s.picks.filter((p) => p.assigned).map(slotText).join(", "), s.picks.map(slotText).join(", "), s.memo, s.at])];
 function gridRows() {
   const caps = new Map(board.term.cells.map((c) => [c.day + " " + c.time, c.cap]));
   const rows = [["시간", ...DAYS]];
@@ -834,7 +842,23 @@ function renderTerm() {
   $("tOpen").className = "btn" + (T.open ? "" : " main");
   $("tState").className = "pill" + (T.open ? " live" : "");
   $("tState").lastElementChild.textContent = T.open ? "응답을 받는 중입니다" : "닫혀 있습니다. 열어야 학부모가 응답할 수 있습니다";
-  $("tPast").textContent = T.pastCount ? "지난 조사 응답 " + T.pastCount + "건은 지우지 않고 보관 중입니다" : "";
+  // 지난 조사: 학기마다 한 줄. 엑셀은 그 조사의 응답만 담긴다. 되돌리기는 가장 최근 것만
+  const rounds = T.rounds || [];
+  $("roundBox").hidden = !rounds.length;
+  $("rounds").replaceChildren(...rounds.map((r, i) => {
+    const row = el("div", null, "round"), name = r.title || "이름 없는 조사";
+    const info = el("div"); info.append(el("b", name), el("span", r.from.replace(/-/g, ".") + " ~ " + r.to.replace(/-/g, ".") + " · 응답 " + r.students + "명 · 배정 " + r.assigned + "칸", "muted"));
+    const x = btn("학생별 엑셀", "sm", "down");
+    x.onclick = async () => {
+      try { const old = await rpc("get_term_round", { p_id: r.id }); download(name + "_학생별_" + r.to + ".csv", studentRows(old.picks)); }
+      catch (e) { $("tPast").textContent = e.message; }
+    };
+    row.append(info, x);
+    if (i === 0) row.append(twice(btn("되돌리기", "sm", "undo"), "한 번 더 누르면 되돌립니다", async () => {
+      if (await act("restore_term", { p_id: r.id }, true)) { fillTerm(); $("tPast").textContent = "되돌렸습니다. 조사는 닫힌 상태이니, 더 받으려면 조사 열기를 누르세요"; }
+    }));
+    return row;
+  }));
   drawGrid({ table: $("tGrid"), scroll: $("tScroll"), times: T.times, extra: tExtraTimes, cells: T.cells, max: 12, fn: "set_term_capacity",
     fill(td, d, t, cap) {
       const here = T.picks.filter((p) => p.day === d && p.time === t);
@@ -904,7 +928,7 @@ $("refresh").onclick = () => act("get_admin_board", {});
 $("toastGo").onclick = () => { $("toast").hidden = true; show(toastView); };
 $("ics").onclick = downloadIcs;
 $("xlsPlan").onclick = () => download("보강일정.csv", planRows());
-$("xlsStu").onclick = () => download("수업시간_학생별.csv", studentRows());
+$("xlsStu").onclick = () => download((board.term.title || "수업시간") + "_학생별_" + board.today + ".csv", studentRows());
 $("xlsGrid").onclick = () => download("수업시간_시간표.csv", gridRows());
 $("mcPrev").onclick = () => moveMonth(-1); $("mcNext").onclick = () => moveMonth(1);
 $("mcToday").onclick = () => { ym = board.today.slice(0, 7); sel = board.today; render(); };
@@ -927,7 +951,7 @@ $("saveBasic").onclick = async () => {
 };
 $("tSave").onclick = async () => { if (await saveTerm(board.term.open)) { fillTerm(); $("tSaved").textContent = "저장했습니다"; } };
 $("tOpen").onclick = async () => { if (await saveTerm(!board.term.open)) fillTerm(); };
-twice($("tNew"), "한 번 더 누르면 비워집니다", () => act("new_term", {}, true));
+twice($("tNew"), "한 번 더 누르면 끝냅니다", async () => { if (await act("new_term", {}, true)) { fillTerm(); $("tPast").textContent = "끝냈습니다. 새 조사 이름을 적고 조사 열기를 누르세요"; } });
 $("alertOn").onclick = async () => {
   if (alertsOn()) localStorage.removeItem("makeup-alert");
   else {
