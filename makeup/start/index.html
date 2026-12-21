@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>설치 도우미 | 보강 신청 · 수업 시간 조사</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --bg:#fafafa; --card:#fff; --raised:#f4f4f5; --line:rgba(23,23,23,.1); --ink:#171717; --sub:#525252; --muted:#737373;
+          --accent:#1d6b52; --accent-soft:#e8f0ee; --bad:#b42318; --ease:cubic-bezier(.22,1,.36,1); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif; -webkit-font-smoothing:antialiased; }
+  main { max-width:640px; margin:0 auto; padding:24px 20px 96px; }
+  .hero { display:flex; align-items:center; gap:16px; }
+  .hero div { flex:1; min-width:0; }
+  .hero img { width:104px; height:104px; flex:none; border-radius:20px; background:var(--raised); }
+  h1 { font-size:28px; line-height:1.2; font-weight:600; margin:0 0 4px; }
+  .lead { margin:0; color:var(--sub); }
+  .facts { list-style:none; margin:16px 0 0; padding:12px 16px; background:var(--card); border:1px solid var(--line); border-radius:12px; color:var(--sub); font-size:15px; }
+  .facts li + li { margin-top:4px; }
+  section { margin-top:16px; padding:20px; background:var(--card); border:1px solid var(--line); border-radius:16px; transition:opacity .2s var(--ease); }
+  section.wait { opacity:.45; }
+  section.ok { border-color:color-mix(in srgb, var(--accent) 45%, #fff); }
+  h2 { display:flex; align-items:center; gap:8px; margin:0 0 8px; font-size:18px; font-weight:600; }
+  .no { flex:none; width:28px; height:28px; border-radius:50%; background:var(--accent); color:#fff; font-size:15px; font-weight:600; line-height:28px; text-align:center; }
+  section.ok .no { background:var(--accent-soft); color:var(--accent); }
+  p { margin:0 0 12px; color:var(--sub); }
+  ol { margin:0 0 12px; padding-left:20px; color:var(--sub); }
+  ol li + li { margin-top:4px; }
+  b { font-weight:600; color:var(--ink); }
+  label { display:block; margin:12px 0 4px; font-size:14px; color:var(--sub); }
+  input { width:100%; height:48px; padding:0 12px; border:1px solid var(--line); border-radius:10px; background:var(--card); font:inherit; color:inherit; }
+  input:focus-visible, .btn:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; height:48px; padding:0 16px; border:1px solid var(--line); border-radius:10px; background:var(--card);
+         font:inherit; font-weight:500; color:var(--ink); text-decoration:none; cursor:pointer; transition:background-color .15s var(--ease); }
+  .btn:hover { background:var(--raised); }
+  .btn.main { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.main:hover { background:#17573f; }
+  .btn:disabled, .btn[aria-disabled="true"] { opacity:.45; pointer-events:none; }
+  .msg { margin:12px 0 0; font-size:15px; }
+  .msg.good { color:var(--accent); } .msg.bad { color:var(--bad); }
+  .hint { font-size:14px; color:var(--muted); margin:8px 0 0; }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="hero">
+    <div>
+      <h1>설치 도우미</h1>
+      <p class="lead">위에서부터 차례로 누르면 됩니다. 10분쯤 걸립니다</p>
+    </div>
+    <img src="../img/cal.webp" alt="" width="104" height="104">
+  </div>
+  <ul class="facts">
+    <li>학부모가 보낸 내용은 <b>원장님 저장소에만</b> 쌓입니다. 만든 사람도 볼 수 없습니다</li>
+    <li>돈이 들지 않습니다. 처음 한 번만 하면 됩니다</li>
+    <li>이 창은 닫지 말고, 새로 열리는 창에서 하고 돌아오세요</li>
+  </ul>
+
+  <section id="s1">
+    <h2><span class="no">1</span>내 저장소 만들기</h2>
+    <p>Supabase 는 자료를 보관해 주는 무료 서비스입니다. 화면이 영어지만 누를 곳은 아래 네 가지뿐입니다</p>
+    <ol>
+      <li><b>Continue with Google</b> 로 가입합니다 (구글 계정)</li>
+      <li>이름 칸에는 아무 영어나 적습니다 (예: <b>myacademy</b>)</li>
+      <li>Database Password 는 <b>Generate a password</b> 를 누르고, Region 은 <b>Seoul</b> 을 고릅니다</li>
+      <li><b>Create new project</b> 를 누르고 1~2분 기다립니다</li>
+    </ol>
+    <div class="row"><a class="btn main" href="https://supabase.com/dashboard/new" target="_blank" rel="noopener">Supabase 열기</a></div>
+    <label for="addr">다 만들어지면, 그 창 맨 위 주소를 복사해 여기에 붙여넣으세요</label>
+    <input id="addr" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://supabase.com/dashboard/project/…">
+    <p class="msg" id="m1" role="status"></p>
+  </section>
+
+  <section id="s2" class="wait">
+    <h2><span class="no">2</span>설치 글 붙여넣기</h2>
+    <ol>
+      <li><b>설치 글 복사</b>를 누릅니다</li>
+      <li><b>붙여넣을 곳 열기</b>를 누릅니다</li>
+      <li>열린 창의 큰 빈 칸을 한 번 누르고 <b>Ctrl + V</b> 로 붙여넣습니다</li>
+      <li>오른쪽 아래 초록색 <b>Run</b> 을 누릅니다. <b>Success</b> 라고 나오면 된 것입니다</li>
+    </ol>
+    <div class="row">
+      <button class="btn main" id="copySql" type="button" disabled>설치 글 복사</button>
+      <a class="btn" id="openSql" target="_blank" rel="noopener" aria-disabled="true">붙여넣을 곳 열기</a>
+    </div>
+    <p class="msg" id="m2" role="status"></p>
+  </section>
+
+  <section id="s3" class="wait">
+    <h2><span class="no">3</span>열쇠 붙여넣기</h2>
+    <ol>
+      <li><b>열쇠 화면 열기</b>를 누릅니다</li>
+      <li><b>Publishable key</b> 아래 <b>sb_publishable_</b> 로 시작하는 글 옆의 복사 단추를 누릅니다</li>
+      <li>여기에 붙여넣고 <b>연결 확인</b>을 누릅니다</li>
+    </ol>
+    <div class="row"><a class="btn" id="openKey" target="_blank" rel="noopener" aria-disabled="true">열쇠 화면 열기</a></div>
+    <label for="pub">Publishable key</label>
+    <input id="pub" autocomplete="off" spellcheck="false" placeholder="sb_publishable_…" disabled>
+    <div class="row" style="margin-top:12px"><button class="btn main" id="check" type="button" disabled>연결 확인</button></div>
+    <p class="hint">이 열쇠는 학부모 화면에 쓰이는 공개용이라 주소에 들어가도 괜찮습니다. <b>Secret</b> 이라고 적힌 열쇠는 넣지 마세요</p>
+    <p class="msg" id="m3" role="status"></p>
+  </section>
+
+  <section id="s4" class="wait">
+    <h2><span class="no">4</span>학원 등록</h2>
+    <form id="reg">
+      <label for="name">학원 이름 (학부모 화면에 보입니다)</label>
+      <input id="name" maxlength="40" autocomplete="organization" required disabled>
+      <label for="pw">원장 비밀번호 (숫자 12자리로 새로 정합니다)</label>
+      <input id="pw" inputmode="numeric" pattern="[0-9]{12}" maxlength="12" autocomplete="off" required disabled>
+      <p class="hint">전화번호는 쓰지 마세요. 정한 숫자는 꼭 종이에 적어 두세요. 원장 화면에 들어갈 때마다 씁니다</p>
+      <div class="row" style="margin-top:12px"><button class="btn main" id="regBtn" disabled>등록하기</button></div>
+    </form>
+    <p class="msg" id="m4" role="status"></p>
+  </section>
+
+  <section id="s5" class="wait">
+    <h2><span class="no">5</span>끝. 원장 화면 열기</h2>
+    <p>아래 주소가 원장님 전용 화면입니다. 열어서 <b>즐겨찾기(Ctrl + D)</b> 해 두세요. 휴대폰에서 쓰려면 주소를 복사해 나에게 카톡으로 보내 두면 됩니다</p>
+    <input id="adminUrl" readonly disabled>
+    <div class="row" style="margin-top:12px">
+      <a class="btn main" id="openAdmin" aria-disabled="true">원장 화면 열기</a>
+      <button class="btn" id="copyAdmin" type="button" disabled>주소 복사</button>
+    </div>
+    <p class="hint">학부모에게 보낼 주소는 원장 화면 안의 <b>주소 복사</b> 단추로 받습니다</p>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const say = (id, text, good) => { $(id).textContent = text; $(id).className = "msg " + (good ? "good" : "bad"); };
+const open = (n) => { $("s" + n).classList.remove("wait"); for (const e of $("s" + n).querySelectorAll("[disabled]")) e.disabled = false; for (const e of $("s" + n).querySelectorAll("[aria-disabled]")) e.removeAttribute("aria-disabled"); };
+const done = (n) => $("s" + n).classList.add("ok");
+let ref = "", key = "", sql = "";
+
+fetch("setup.sql").then((r) => (r.ok ? r.text() : "")).then((t) => { sql = t; }).catch(() => {});
+
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch { const t = document.createElement("textarea"); t.value = text; document.body.append(t); t.select(); const ok = document.execCommand("copy"); t.remove(); return ok; }
+}
+
+// 1. 주소에서 저장소 이름만 꺼낸다
+$("addr").addEventListener("input", () => {
+  const v = $("addr").value.trim();
+  const m = v.match(/project\/([a-z0-9]{10,40})/) || v.match(/^(?:https?:\/\/)?([a-z0-9]{10,40})\.supabase\.co/) || v.match(/^([a-z0-9]{10,40})$/);
+  if (!m) { ref = ""; if (v) say("m1", "주소 가운데에 project/ 가 들어 있어야 합니다. 프로젝트가 다 만들어진 뒤의 주소를 붙여넣어 주세요"); return; }
+  ref = m[1];
+  say("m1", "저장소를 찾았습니다. 2번으로 가세요", true); done(1);
+  $("openSql").href = "https://supabase.com/dashboard/project/" + ref + "/sql/new";
+  $("openKey").href = "https://supabase.com/dashboard/project/" + ref + "/settings/api-keys";
+  open(2); open(3);
+});
+
+// 2. 설치 글 복사
+$("copySql").onclick = async () => {
+  if (!sql) return say("m2", "설치 글을 불러오지 못했습니다. 이 화면을 새로고침해 주세요");
+  say("m2", (await copy(sql)) ? "복사했습니다. 이제 붙여넣을 곳 열기를 누르세요" : "복사가 막혔습니다. 다른 브라우저(크롬)로 열어 주세요", true);
+};
+
+// 3. 연결 확인
+async function call(name, params) {
+  const res = await fetch("https://" + ref + ".supabase.co/rest/v1/rpc/" + name, {
+    method: "POST", headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" }, body: JSON.stringify(params),
+  });
+  let body = null; try { body = await res.json(); } catch {}
+  return { status: res.status, body };
+}
+function finish(note) {
+  const url = new URL("../admin/", location.href).href + "?s=" + ref + "&k=" + encodeURIComponent(key);
+  $("adminUrl").value = url; $("openAdmin").href = url;
+  open(5); done(4);
+  if (note) say("m4", note, true);
+  $("s5").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+$("check").onclick = async () => {
+  key = $("pub").value.trim();
+  if (key.startsWith("sb_secret_")) return say("m3", "이것은 비밀 열쇠입니다. 넣지 마세요. Publishable key 를 복사해 주세요");
+  if (!/^[\w.-]{20,400}$/.test(key)) return say("m3", "열쇠가 다 복사되지 않은 것 같습니다. 복사 단추로 다시 복사해 주세요");
+  say("m3", "확인하는 중입니다", true);
+  let r;
+  try { r = await call("get_board", { p_code: "main" }); }
+  catch { return say("m3", "저장소에 닿지 못했습니다. 인터넷과 1번 주소를 확인해 주세요"); }
+  const text = (r.body && r.body.message) || "";
+  if (r.status === 401 || r.status === 403) return say("m3", "열쇠가 맞지 않습니다. Publishable key 를 다시 복사해 주세요");
+  if (r.status === 404) return say("m3", "2번 설치 글이 아직 실행되지 않았습니다. 붙여넣고 Run 을 눌러 Success 가 나왔는지 확인해 주세요");
+  if (r.status === 200) { say("m3", "연결되었습니다", true); done(3); return finish("이미 학원이 등록되어 있습니다. 5번으로 가세요"); }
+  if (/찾을 수 없습니다/.test(text)) { say("m3", "연결되었습니다. 4번으로 가세요", true); done(3); open(4); $("name").focus(); return; }
+  say("m3", text || "잠시 후 다시 눌러 주세요");
+};
+
+// 4. 학원 등록 (학원이 하나도 없을 때 한 번만 된다)
+$("reg").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  if (!/^[0-9]{12}$/.test($("pw").value)) return say("m4", "비밀번호는 숫자 12자리로 정해 주세요");
+  $("regBtn").disabled = true;
+  let r;
+  try { r = await call("register_academy", { p_name: $("name").value, p_key: $("pw").value }); }
+  catch { $("regBtn").disabled = false; return say("m4", "인터넷 연결을 확인하고 다시 눌러 주세요"); }
+  if (r.status !== 200) { $("regBtn").disabled = false; return say("m4", (r.body && r.body.message) || "잠시 후 다시 눌러 주세요"); }
+  $("pw").value = "";
+  finish("등록되었습니다");
+});
+
+$("copyAdmin").onclick = async () => { $("copyAdmin").textContent = (await copy($("adminUrl").value)) ? "복사했습니다" : "복사 실패"; };
+</script>
+</body>
+</html>
