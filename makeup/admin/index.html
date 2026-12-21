@@ -83,10 +83,6 @@ const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c
   nav button .n { margin-left:auto; min-width:20px; height:20px; padding:0 6px; border-radius:10px; background:#fff; color:var(--deep); font-size:12px; font-weight:600; line-height:20px; text-align:center; }
   .side-foot { margin-top:auto; padding:12px 8px 0; border-top:1px solid rgba(255,255,255,.14); font-size:14px; color:rgba(255,255,255,.62); }
   .side-foot b { display:block; color:#fff; font-weight:500; }
-  .credit { margin-top:48px; font-size:11px; color:var(--muted); }
-  .credit a { color:inherit; text-decoration:none; font-weight:600; letter-spacing:.08em; }
-  .credit a:hover { color:var(--ink); }
-  #login .credit { margin-top:32px; }
   .content { padding:32px; max-width:1240px; width:100%; }
   .top { display:flex; align-items:flex-end; gap:16px; margin-bottom:24px; }
   .top > div { flex:1; }
@@ -252,7 +248,6 @@ const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c
     .side { position:fixed; top:auto; bottom:0; left:0; right:0; height:auto; z-index:5; padding:4px 8px calc(4px + env(safe-area-inset-bottom)); }
     .brand, .side-foot { display:none; }
     .hero { gap:12px; min-height:0; padding:16px; } .hero-main { font-size:21px; } .hero .art { width:72px; height:72px; }
-    .credit { margin-top:32px; }
     nav { flex-direction:row; }
     nav button { flex:1; flex-direction:column; justify-content:center; gap:2px; height:56px; padding:0; font-size:12px; position:relative; }
     nav button .n { position:absolute; top:4px; left:calc(50% + 6px); margin:0; }
@@ -300,7 +295,7 @@ const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c
   <input id="key" type="password" inputmode="numeric" autocomplete="current-password" aria-label="원장 비밀번호">
   <button class="btn main" type="submit">들어가기</button>
   <p class="error" id="loginError" role="alert" hidden></p>
-  <p class="credit">만든 곳 <a href="https://accelssam.com" target="_blank" rel="noopener">ACCELSSAM</a></p>
+  <p data-credit="mark"></p>
 </form>
 
 <div id="app" hidden>
@@ -468,7 +463,7 @@ const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c
       <p class="muted" id="pastInfo"></p>
       <button class="btn" id="logout" type="button"><svg class="ic"><use href="#i-out"/></svg>나가기</button>
     </section>
-    <footer class="credit">만든 곳 <a href="https://accelssam.com" target="_blank" rel="noopener">ACCELSSAM</a></footer>
+    <footer data-credit="full"></footer>
   </div>
 </div>
 <div id="toast" role="status" hidden><span id="toastText"></span><button class="btn" id="toastGo" type="button">보기</button></div>
