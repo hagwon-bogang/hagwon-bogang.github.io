@@ -9,6 +9,7 @@
 <meta property="og:description" content="눌러서 학원 이름을 확인하고, 가능한 시간을 골라 보내 주세요">
 <title>수업 시간 신청</title>
 <link rel="icon" href="data:,">
+<script src="theme.js"></script>
 <script>
 // ▼▼▼ 내 학원 값 3개. 원장용 화면(admin/index.html)에도 똑같이 넣는다 ▼▼▼
 let SUPABASE_URL = "여기에_SUPABASE_주소";
@@ -25,7 +26,8 @@ const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c
 </script>
 <style>
   :root {
-    --bg:#fafafa; --card:#fff; --raised:#f4f4f5; --line:rgba(23,23,23,.1);
+    --bg:color-mix(in srgb, var(--accent) 3%, #fafafa); --card:#fff; --raised:color-mix(in srgb, var(--accent) 5%, #f4f4f5); --line:rgba(23,23,23,.1);
+    --r:14px; --rc:10px; --numfont:inherit;   /* 학원 종류별 테마가 바꾼다 (theme.js) */
     --ink:#171717; --sub:#525252; --muted:#737373;
     --accent:#1d6b52; --accent-soft:color-mix(in srgb, var(--accent) 10%, #fff); --bad:#b42318;
     --ease:cubic-bezier(.22,1,.36,1);
@@ -35,13 +37,16 @@ const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c
   main { max-width:560px; margin:0 auto; padding:20px 20px 128px; }
   .brand { display:flex; align-items:center; gap:8px; color:var(--sub); font-size:15px; font-weight:500; }
   .brand img { width:24px; height:24px; flex:none; }
-  .hero { display:flex; align-items:center; gap:16px; margin:16px 0 0; }
+  .hero { position:relative; display:flex; align-items:center; gap:16px; margin:16px 0 0; padding:16px 16px 16px 20px; border-radius:var(--r); overflow:hidden;
+          background:var(--accent-soft); border:1px solid color-mix(in srgb, var(--accent) 16%, transparent); }
+  .hero::before { content:""; position:absolute; inset:0; background:var(--pattern); opacity:.16; -webkit-mask-image:linear-gradient(to right, transparent 35%, #000); mask-image:linear-gradient(to right, transparent 35%, #000); }
+  .hero > * { position:relative; }
   .hero > div { flex:1; min-width:0; }
-  .hero .art { width:104px; height:104px; flex:none; border-radius:20px; object-fit:cover; background:var(--raised); }
-  h1 { font-size:28px; line-height:1.2; font-weight:600; margin:0 0 4px; }
+  .hero .art { width:96px; height:96px; flex:none; border-radius:calc(var(--r) + 4px); object-fit:cover; background:var(--card); }
+  h1 { font-size:28px; line-height:1.2; font-weight:600; margin:0 0 4px; font-family:var(--numfont); }
   .week { margin:0; color:var(--sub); font-variant-numeric:tabular-nums; }
-  .notice { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 16px; margin:16px 0 0; white-space:pre-wrap; color:var(--sub); font-size:15px; }
-  .other { display:flex; align-items:center; gap:8px; margin:12px 0 0; padding:12px 16px; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); text-decoration:none; font-size:15px; font-weight:500; }
+  .notice { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:12px 16px; margin:16px 0 0; white-space:pre-wrap; color:var(--sub); font-size:15px; }
+  .other { display:flex; align-items:center; gap:8px; margin:12px 0 0; padding:12px 16px; border:1px solid var(--line); border-radius:var(--r); background:var(--card); color:var(--ink); text-decoration:none; font-size:15px; font-weight:500; }
   .other span { flex:1; } .other svg { width:18px; height:18px; color:var(--muted); }
   .state { padding:32px 0; color:var(--sub); text-align:center; }
   .state .art { width:160px; height:160px; border-radius:24px; display:block; margin:0 auto 16px; background:var(--raised); }
@@ -51,15 +56,15 @@ const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c
   button { font:inherit; color:inherit; }
 
   /* 달력 */
-  .cal { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:12px; }
+  .cal { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:12px; }
   .cal-head { display:flex; align-items:center; gap:8px; padding:0 4px 8px; }
   .cal-head b { flex:1; font-size:17px; font-weight:600; font-variant-numeric:tabular-nums; }
-  .nav { width:40px; height:40px; border:1px solid var(--line); border-radius:10px; background:var(--card); display:grid; place-items:center; cursor:pointer; }
+  .nav { width:40px; height:40px; border:1px solid var(--line); border-radius:var(--rc); background:var(--card); display:grid; place-items:center; cursor:pointer; }
   .nav:disabled { opacity:.35; cursor:default; }
   .nav svg { width:18px; height:18px; }
   .grid7 { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
   .dow { text-align:center; font-size:13px; color:var(--muted); padding:4px 0; }
-  .d { min-height:56px; padding:6px 0 4px; border:1px solid transparent; border-radius:10px; background:none; text-align:center; cursor:default;
+  .d { min-height:56px; padding:6px 0 4px; border:1px solid transparent; border-radius:var(--rc); background:none; text-align:center; cursor:default;
        display:flex; flex-direction:column; align-items:center; gap:2px; transition:background-color .15s var(--ease), border-color .15s var(--ease); }
   .d b { font-size:16px; font-weight:500; font-variant-numeric:tabular-nums; color:var(--muted); }
   .d small { font-size:11px; line-height:1.2; color:var(--muted); }
@@ -72,7 +77,7 @@ const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c
   .d.today b { text-decoration:underline; text-underline-offset:4px; }
   .dayname { font-size:15px; font-weight:500; margin:16px 0 8px; color:var(--sub); font-variant-numeric:tabular-nums; }
   .slots { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
-  .slot { min-height:72px; padding:8px 4px; border:1px solid var(--line); border-radius:12px; background:var(--card); cursor:pointer;
+  .slot { min-height:72px; padding:8px 4px; border:1px solid var(--line); border-radius:var(--r); background:var(--card); cursor:pointer;
           display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
           transition:background-color .15s var(--ease), border-color .15s var(--ease), transform .15s var(--ease); }
   .slot:active { transform:scale(.98); }
@@ -96,26 +101,26 @@ const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c
   .tt th { font-size:14px; font-weight:500; color:var(--sub); padding:4px 0; font-variant-numeric:tabular-nums; }
   .tt tbody th { width:48px; font-size:13px; color:var(--muted); text-align:right; padding-right:4px; }
   .tt td { padding:0; }
-  .cell { width:100%; min-height:52px; padding:4px 0; border:1px solid var(--line); border-radius:10px; background:var(--card); cursor:pointer;
+  .cell { width:100%; min-height:52px; padding:4px 0; border:1px solid var(--line); border-radius:var(--rc); background:var(--card); cursor:pointer;
           display:flex; flex-direction:column; align-items:center; justify-content:center; transition:background-color .15s var(--ease), border-color .15s var(--ease), transform .15s var(--ease); }
   .cell:active { transform:scale(.97); }
   .cell svg { width:18px; height:18px; }
   .cell small { font-size:12px; color:var(--accent); font-weight:500; }
   .cell:disabled small { color:var(--muted); font-weight:400; }
-  .blank { min-height:52px; border-radius:10px; background:var(--raised); opacity:.6; }
+  .blank { min-height:52px; border-radius:var(--rc); background:var(--raised); opacity:.6; }
   .seg { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-top:8px; }
-  .seg button { min-height:48px; border:1px solid var(--line); border-radius:10px; background:var(--card); cursor:pointer; font-weight:500; transition:background-color .15s var(--ease), border-color .15s var(--ease); }
+  .seg button { min-height:48px; border:1px solid var(--line); border-radius:var(--rc); background:var(--card); cursor:pointer; font-weight:500; transition:background-color .15s var(--ease), border-color .15s var(--ease); }
   .seg button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:#fff; }
 
   :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   label, .lab { display:block; font-size:15px; font-weight:500; margin:16px 0 0; }
-  input, textarea { display:block; width:100%; margin-top:8px; padding:12px; font:inherit; font-weight:400; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink); }
+  input, textarea { display:block; width:100%; margin-top:8px; padding:12px; font:inherit; font-weight:400; border:1px solid var(--line); border-radius:var(--rc); background:var(--card); color:var(--ink); }
   input::placeholder, textarea::placeholder { color:#a3a3a3; }
   .note { color:var(--muted); font-size:13px; margin:12px 0 0; }
   /* 내 신청: 결과를 전화 없이 여기서 본다 */
   .my { margin:16px 0 0; }
   .my h2 { margin:0 0 8px; font-size:15px; color:var(--sub); font-weight:500; }
-  .mine { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 16px; }
+  .mine { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:12px 16px; }
   .mine + .mine { margin-top:8px; }
   .mine b { font-weight:600; }
   .mine ul { list-style:none; margin:8px 0 0; padding:0; }
@@ -124,19 +129,19 @@ const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c
   .tagp { flex:none; font-size:13px; padding:2px 8px; border-radius:6px; background:var(--raised); color:var(--sub); }
   .tagp.ok { background:var(--accent); color:#fff; }
   .tagp.off { color:var(--muted); }
-  .linkbtn { margin:8px 0 0; min-height:44px; padding:0 12px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink); cursor:pointer; font-size:15px; }
+  .linkbtn { margin:8px 0 0; min-height:44px; padding:0 12px; border:1px solid var(--line); border-radius:var(--rc); background:var(--card); color:var(--ink); cursor:pointer; font-size:15px; }
   .linkbtn.bad { color:var(--bad); }
   .error { color:var(--bad); font-weight:500; margin:12px 0 0; }
   .dock { position:fixed; left:0; right:0; bottom:0; background:var(--card); border-top:1px solid var(--line); padding:12px 20px calc(12px + env(safe-area-inset-bottom)); }
   .dock-in { max-width:520px; margin:0 auto; display:flex; align-items:center; gap:12px; }
   .count { flex:1; margin:0; font-size:15px; color:var(--sub); }
-  .send { min-height:48px; padding:0 28px; border:0; border-radius:10px; background:var(--accent); color:#fff; font-weight:600; cursor:pointer; transition:background-color .15s var(--ease), transform .15s var(--ease); }
+  .send { min-height:48px; padding:0 28px; border:0; border-radius:var(--rc); background:var(--accent); color:#fff; font-weight:600; cursor:pointer; transition:background-color .15s var(--ease), transform .15s var(--ease); }
   .send:active { transform:scale(.98); }
   .send:disabled { background:#d4d4d4; cursor:not-allowed; }
   .done { text-align:center; padding:24px 0 0; animation:rise .4s var(--ease); }
   .done .art { width:160px; height:160px; border-radius:24px; display:block; margin:0 auto 16px; background:var(--raised); }
   .done h2 { display:block; font-size:22px; margin:0 0 4px; }
-  .done ul { list-style:none; padding:0; margin:20px 0; background:var(--card); border:1px solid var(--line); border-radius:12px; text-align:left; }
+  .done ul { list-style:none; padding:0; margin:20px 0; background:var(--card); border:1px solid var(--line); border-radius:var(--r); text-align:left; }
   .done li { padding:12px 16px; font-variant-numeric:tabular-nums; font-weight:500; }
   .done li + li { border-top:1px solid var(--line); }
   .done p { color:var(--sub); margin:8px 0; }
@@ -151,7 +156,7 @@ const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c
   <div class="brand"><img class="mark" alt=""><span id="academy"></span></div>
   <div class="hero">
     <div><h1 id="h1"></h1><p class="week" id="week"></p></div>
-    <img class="art" alt="" width="104" height="104">
+    <img class="art" alt="" width="96" height="96">
   </div>
   <p class="notice" id="notice" hidden></p>
   <a class="other" id="other" hidden><span id="otherText"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
@@ -211,8 +216,7 @@ const KINDS = {
   etc:    ["기타 교육",         "#1d6b52", '<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2.500 9 2.500 12 0v-5"/>'],
 };
 function applyKind(kind) {
-  const [, color, glyph] = KINDS[kind] || KINDS.etc;
-  document.documentElement.style.setProperty("--accent", color);
+  const [, , glyph] = KINDS[kind] || KINDS.etc, color = applyTheme(kind);   // 색·모서리·숫자 글씨·무늬는 theme.js
   const uri = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="' + color
     + '"/><g transform="translate(6 6) scale(.8333)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + glyph + "</g></svg>");
   for (const img of document.querySelectorAll("img.mark")) img.src = uri;
