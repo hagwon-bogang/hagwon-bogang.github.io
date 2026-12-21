@@ -17,10 +17,15 @@ let ACADEMY_CODE = "여기에_학원코드";
 { // 설치 도우미가 만들어 준 주소(?s=…&k=…)로 열면 위 값을 고치지 않아도 연결된다. 원장님 저장소(supabase.co)로만 간다
   const q = new URLSearchParams(location.search), s = q.get("s") || "", k = q.get("k") || "";
   if (/^[a-z0-9]{10,40}$/.test(s) && /^[\w.-]{20,400}$/.test(k) && !k.startsWith("sb_secret_")) {
-    SUPABASE_URL = "https://" + s + ".supabase.co"; SUPABASE_KEY = k; ACADEMY_CODE = /^[a-z0-9_-]{1,40}$/.test(q.get("c") || "") ? q.get("c") : "main";
+    SUPABASE_URL = "https://" + s + ".supabase.co"; SUPABASE_KEY = k; ACADEMY_CODE = "main";
   }
+  // 체험 화면(demo/) 안에서 열리면 저장소 대신 그 화면 안의 연습용 자료를 쓴다. 밖으로는 아무것도 나가지 않는다
+  if (q.get("demo") && window.parent !== window && typeof window.parent.demoRpc === "function") { SUPABASE_URL = "demo"; ACADEMY_CODE = "main"; }
+  else if (q.get("demo")) location.replace("../demo/");   // 체험 주소를 따로 열면 체험 화면으로 보낸다
+  if (/^[a-z0-9_-]{1,40}$/.test(q.get("c") || "")) ACADEMY_CODE = q.get("c");   // 반마다 주소의 c 가 다르다
 }
-const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c"].filter((n) => new URLSearchParams(location.search).get(n)).map((n) => n + "=" + encodeURIComponent(new URLSearchParams(location.search).get(n))).join("&") : "";
+const LINK = (() => { const q = new URLSearchParams(location.search), has = ["s", "k", "c", "demo"].filter((n) => q.get(n));
+  return has.length ? "?" + has.map((n) => n + "=" + encodeURIComponent(q.get(n))).join("&") : ""; })();
 </script>
 <style>
   :root {
@@ -86,6 +91,12 @@ const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c
   .content { padding:32px; max-width:1240px; width:100%; }
   .top { display:flex; align-items:flex-end; gap:16px; margin-bottom:24px; }
   .top > div { flex:1; }
+  .klass { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:-8px 0 20px; font-size:14px; color:var(--muted, #6b7080); }
+  .klass .btn.sm[aria-current] { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .klass .kn { min-width:20px; padding:0 6px; border-radius:10px; background:var(--accent); color:#fff; font-size:12px; line-height:20px; text-align:center; }
+  .klass [aria-current] .kn { background:#fff; color:var(--accent); }
+  .klass .lk { all:unset; cursor:pointer; text-decoration:underline; text-underline-offset:3px; padding:8px 4px; }
+  .klass .lk:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:20px; }
   .stack > * + * { margin-top:16px; }
   .view { animation:rise .35s var(--ease); }
@@ -317,6 +328,12 @@ const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c
       <button class="btn" id="refresh" type="button"><svg class="ic"><use href="#i-refresh"/></svg>새로고침</button>
     </header>
     <p class="error" id="error" role="alert" hidden style="margin:0 0 16px"></p>
+    <div class="klass" id="klass" aria-label="반"></div>
+    <form class="klass" id="kForm" hidden>
+      <input id="kName" maxlength="20" required placeholder="반 이름 (예: 초등반)" aria-label="반 이름" style="min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;font:inherit;width:220px">
+      <button class="btn sm main" id="kSave" type="submit">만들기</button><button class="btn sm" id="kCancel" type="button">취소</button>
+      <span id="kHint">지금 화면의 보강 시간표를 그대로 가져와 시작합니다</span>
+    </form>
 
     <section class="view" id="v-inbox" hidden>
       <div class="hero">
@@ -514,6 +531,7 @@ if (!VIEWS.includes(view)) view = "inbox";
 let ym = "", sel = "", termN = 0, listN = 0, toastView = "inbox";
 
 async function rpc(name, params) {
+  if (SUPABASE_URL === "demo") return window.parent.demoRpc(name, { p_code: ACADEMY_CODE, p_key: key, ...params });
   let res;
   try {
     res = await fetch(SUPABASE_URL.replace(/\/+$/, "") + "/rest/v1/rpc/" + name, {
@@ -649,6 +667,7 @@ function render() {
   if (typeof showLinks === "function") showLinks();
   applyKind(view === "set" ? $("sKind").value || board.kind : board.kind);   // 설정에서는 고르는 중인 테마를 미리 보여 준다
   $("academy").textContent = board.academy;
+  renderClasses();
   $("footRange").textContent = md(board.today) + " ~ " + md(board.until);
   const pending = pendingOf().length, stu = students();
   if (stu.length > termN) toastView = "term"; else if (board.list.length > listN) toastView = "inbox";   // 늘어난 쪽이 방금 들어온 것
@@ -667,6 +686,45 @@ function render() {
   for (const v of VIEWS) $("v-" + v).hidden = v !== view;
   ({ inbox: renderInbox, grid: renderGrid, plan: renderPlan, term: renderTerm, set: renderSet })[view]();
 }
+
+/* ---------- 반(클래스). 반마다 주소의 c 가 달라서, 반을 바꾸면 그 주소로 다시 연다 ---------- */
+function goClass(code) { const q = new URLSearchParams(location.search); q.set("c", code); location.search = q.toString(); }
+function renderClasses() {
+  const box = $("klass"), cs = board.classes || [], many = cs.length > 1;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; if (tag === "button") e.type = "button"; return e; };
+  box.replaceChildren();
+  for (const c of many ? cs : []) {
+    const b = el("button", "btn sm", c.main ? "기본" : c.name);
+    if (c.code === board.code) b.setAttribute("aria-current", "true");
+    if (c.waiting) { const n = el("span", "kn", c.waiting); n.title = "확인할 신청 " + c.waiting + "건"; b.append(n); }
+    b.onclick = () => c.code !== board.code && goClass(c.code);
+    box.append(b);
+  }
+  const open = (mode) => { const f = $("kForm"); f.dataset.mode = mode; f.hidden = false; $("kName").value = mode === "rename" ? board.klass : "";
+    $("kSave").textContent = mode === "rename" ? "바꾸기" : "만들기"; $("kHint").hidden = mode === "rename"; $("kName").focus(); };
+  const add = el("button", "btn sm", "+ 반 만들기");
+  add.onclick = () => open("add");
+  box.append(add);
+  if (!many) box.append(el("span", "", "반을 만들면 반마다 신청 주소와 취합이 따로 생깁니다"));
+  if (board.klass) {
+    const rn = el("button", "lk", "이름 바꾸기"), rm = el("button", "lk", "이 반 지우기");
+    rn.onclick = () => open("rename");
+    rm.onclick = async () => {   // 두 번 눌러야 지워진다
+      if (!rm.dataset.armed) { rm.dataset.armed = "1"; rm.textContent = "한 번 더 누르면 지워집니다 (신청 주소가 닫힙니다)"; rm.style.color = "var(--bad)"; return; }
+      try { goClass((await rpc("remove_class", {})).code); } catch (e) { showError(e.message); }
+    };
+    box.append(rn, rm);
+  }
+}
+$("kCancel").onclick = () => { $("kForm").hidden = true; };
+$("kForm").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const name = $("kName").value.trim(); if (!name) return;
+  try {
+    if (ev.currentTarget.dataset.mode === "rename") { if (await act("rename_class", { p_name: name })) $("kForm").hidden = true; }
+    else goClass((await rpc("add_class", { p_name: name })).code);
+  } catch (e) { showError(e.message); }
+};
 
 function show(v) {
   view = v; sessionStorage.setItem("makeup-view", v);

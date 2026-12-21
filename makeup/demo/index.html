@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta property="og:title" content="보강 신청 · 수업 시간 조사 — 가입 없이 써 보기">
+<meta property="og:description" content="원장님 화면과 학부모 화면을 바로 눌러 볼 수 있습니다">
+<title>써 보기 | 보강 신청 · 수업 시간 조사</title>
+<link rel="icon" href="data:,">
+<script src="../theme.js"></script>
+<style>
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; }
+  body { display:flex; flex-direction:column; font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif; color:#1e2a56; background:#f3f1ed; }
+  .bar { display:flex; align-items:center; gap:16px; padding:12px 20px; background:#1e2a56; color:#fff; }
+  .bar div { flex:1; min-width:0; }
+  .bar b { display:block; font-size:17px; }
+  .bar span { font-size:14px; color:#dfe3f2; }
+  .go { flex:none; display:inline-flex; align-items:center; min-height:44px; padding:0 18px; border-radius:10px; background:#ff7920; color:#1e2a56; font-weight:700; text-decoration:none; }
+  .go:hover { background:#ff8d42; } .go:focus-visible, .tabs button:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+  .tabs { display:none; background:#1e2a56; padding:0 12px 10px; gap:8px; }
+  .tabs button { flex:1; min-height:44px; border:0; border-radius:10px; background:rgba(255,255,255,.14); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  .tabs button[aria-selected="true"] { background:#fff; color:#1e2a56; }
+  #wait { margin:auto; padding:24px; text-align:center; font-size:17px; line-height:1.7; }
+  #wait small { display:block; font-size:14px; color:#4a5170; }
+  #stage { flex:1; min-height:0; display:grid; grid-template-columns:1fr 410px; gap:16px; padding:16px; }
+  #stage[hidden] { display:none; }
+  section { display:flex; flex-direction:column; min-width:0; min-height:0; }
+  h2 { margin:0 0 8px; font-size:15px; } h2 small { font-weight:400; color:#4a5170; margin-left:6px; }
+  iframe { flex:1; width:100%; border:1px solid #ddd8cf; border-radius:14px; background:#fff; }
+  #sp iframe { border:8px solid #1e2a56; border-radius:30px; }
+  [data-credit] { margin:0; padding:6px 0 10px; text-align:center; }
+  @media (max-width:1000px) {
+    .bar { flex-wrap:wrap; padding:12px; } .bar span { display:block; }
+    .tabs { display:flex; }
+    #stage { display:block; padding:8px; } #stage[hidden] { display:none; }
+    section { height:100%; } section[hidden] { display:none; } h2 { display:none; }
+    #sp iframe { border-width:1px; border-radius:14px; border-color:#ddd8cf; }
+  }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div><b>써 보는 화면입니다</b><span>가입 없이 마음껏 눌러 보세요. 여기 적은 내용은 이 창 안에만 있고, 창을 닫으면 사라집니다.</span></div>
+  <a class="go" href="../start/">내 학원으로 시작하기</a>
+</header>
+<div class="tabs" id="tabs">
+  <button type="button" data-t="sa" aria-selected="true">원장님 화면</button>
+  <button type="button" data-t="sp" aria-selected="false">학부모 화면</button>
+</div>
+<p id="wait" role="status">화면을 준비하고 있습니다…<small>처음 한 번만 10초쯤 걸립니다</small></p>
+<main id="stage" hidden>
+  <section id="sa"><h2>원장님 화면 <small>들어온 신청을 확정하고, 반을 만들어 보세요</small></h2></section>
+  <section id="sp"><h2>학부모가 받는 화면 <small>여기서 신청하면 왼쪽에 바로 뜹니다</small></h2></section>
+</main>
+<p data-credit="mark"></p>
+
+<script type="module">
+// 가입 없이 써 보는 화면. 실제 설치 글(setup.sql)을 이 창 안의 연습용 저장소(PGlite)에 그대로 설치해서 돌린다.
+// 그래서 진짜와 똑같이 움직이고, 적은 내용은 어디로도 나가지 않는다.
+const KEY = "000000000000";
+let db;
+const call = async (fn, params) => {
+  if (!/^[a-z_]+$/.test(fn)) throw new Error("없는 기능입니다.");
+  const names = Object.keys(params).filter((k) => /^[a-z_]+$/.test(k));
+  const vals = names.map((k) => (params[k] !== null && typeof params[k] === "object" ? JSON.stringify(params[k]) : params[k]));
+  try { return (await db.query(`select ${fn}(${names.map((k, i) => `${k} => $${i + 1}`).join(", ")}) as r`, vals)).rows[0].r; }
+  catch (e) { throw new Error(e.message || "잠시 후 다시 시도해 주세요"); }
+};
+
+async function seed() {
+  const A = (fn, x = {}) => call(fn, { p_code: "main", p_key: KEY, ...x });
+  const P = (name, phone, picks) => call("submit_booking", { p_code: "main", p_name: name, p_phone: phone, p_memo: "", p_picks: picks });
+  await call("register_academy", { p_name: "체험 음악학원", p_key: KEY });
+  for (const d of ["월", "화", "수", "목", "금"]) for (const t of ["15:00", "16:00", "17:00"]) await A("set_capacity", { p_day: d, p_time: t, p_cap: 2 });
+  await A("save_settings", { p_kind: "music", p_notice: "보강은 수업 전날까지 신청해 주세요.", p_max_pick: 3, p_topic: "", p_weeks: 4 });
+  const b = await call("get_board", { p_code: "main" }), s = b.slots.filter((x) => x.date > b.today).map((x) => ({ date: x.date, time: x.time }));
+  await P("김하은", "010-0000-0001", [s[0], s[4]]);
+  await P("이준서", "010-0000-0002", [s[1]]);
+  await P("박서윤", "010-0000-0003", [s[7], s[9]]);
+  const list = (await A("get_admin_board")).list;
+  await A("confirm_booking", { p_id: list.find((x) => x.name === "이준서").id });
+  for (const d of ["월", "수", "금"]) for (const t of ["15:00", "16:00"]) await A("set_term_capacity", { p_day: d, p_time: t, p_cap: 3 });
+  await A("save_term", { p_title: "새 학기 수업 시간 조사", p_open: true, p_max_pick: 5 });
+  const T = (name, phone, weekly, picks) => call("submit_term", { p_code: "main", p_name: name, p_phone: phone, p_memo: "", p_weekly: weekly, p_picks: picks });
+  await T("김하은", "010-0000-0001", 2, [{ day: "월", time: "15:00" }, { day: "수", time: "15:00" }, { day: "금", time: "16:00" }]);
+  await T("최도윤", "010-0000-0004", 1, [{ day: "수", time: "16:00" }, { day: "금", time: "15:00" }]);
+}
+
+const ready = (async () => {
+  const { PGlite } = await import("../vendor/pglite/index.js");
+  db = new PGlite();
+  // Supabase 에 있는 것 흉내: 공개 역할, 휴대폰 알림 보내는 길(여기서는 아무 데도 보내지 않는다)
+  await db.exec(`create role anon; create role authenticated; create schema net;
+    create function net.http_post(url text, body jsonb) returns bigint language sql as 'select 1::bigint';`);
+  await db.exec(await (await fetch("../start/setup.sql")).text());
+  await seed();
+})();
+
+const frame = (id, src, title) => { const f = Object.assign(document.createElement("iframe"), { src, title }); document.getElementById(id).append(f); return f; };
+let admin;
+// 안의 두 화면(원장·학부모)이 저장소 대신 이 함수를 부른다
+window.demoRpc = async (fn, params) => {
+  await ready;
+  const r = await call(fn, params);
+  // 학부모가 보내면 원장 화면이 바로 알아채게 한다 (실제로는 15초마다 스스로 확인한다)
+  if (/^(submit_|cancel_my)/.test(fn)) setTimeout(() => { try { admin.contentWindow.poll(); } catch {} }, 200);
+  return r;
+};
+
+try {
+  await ready;
+  sessionStorage.setItem("makeup-key-demo", KEY);   // 체험에서는 비밀번호 없이 바로 들어간다
+  admin = frame("sa", "../admin/?demo=1", "원장님 화면");
+  frame("sp", "../?demo=1", "학부모 화면");
+  document.getElementById("wait").hidden = true;
+  document.getElementById("stage").hidden = false;
+} catch (e) {
+  document.getElementById("wait").innerHTML = '이 기기에서는 써 보는 화면을 열 수 없습니다.<small>컴퓨터의 크롬·엣지에서 다시 열어 주세요</small>';
+}
+
+// 휴대폰에서는 두 화면을 번갈아 본다
+const small = matchMedia("(max-width:1000px)"), tabs = [...document.getElementById("tabs").children];
+const pick = (id) => { for (const b of tabs) { b.setAttribute("aria-selected", b.dataset.t === id); document.getElementById(b.dataset.t).hidden = small.matches && b.dataset.t !== id; } };
+for (const b of tabs) b.onclick = () => pick(b.dataset.t);
+small.onchange = () => pick("sa"); pick("sa");
+</script>
+</body>
+</html>

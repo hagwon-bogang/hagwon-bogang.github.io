@@ -19,10 +19,15 @@ let ACADEMY_CODE = "여기에_학원코드";
 { // 설치 도우미가 만들어 준 주소(?s=…&k=…)로 열면 위 값을 고치지 않아도 연결된다. 원장님 저장소(supabase.co)로만 간다
   const q = new URLSearchParams(location.search), s = q.get("s") || "", k = q.get("k") || "";
   if (/^[a-z0-9]{10,40}$/.test(s) && /^[\w.-]{20,400}$/.test(k) && !k.startsWith("sb_secret_")) {
-    SUPABASE_URL = "https://" + s + ".supabase.co"; SUPABASE_KEY = k; ACADEMY_CODE = /^[a-z0-9_-]{1,40}$/.test(q.get("c") || "") ? q.get("c") : "main";
+    SUPABASE_URL = "https://" + s + ".supabase.co"; SUPABASE_KEY = k; ACADEMY_CODE = "main";
   }
+  // 체험 화면(demo/) 안에서 열리면 저장소 대신 그 화면 안의 연습용 자료를 쓴다. 밖으로는 아무것도 나가지 않는다
+  if (q.get("demo") && window.parent !== window && typeof window.parent.demoRpc === "function") { SUPABASE_URL = "demo"; ACADEMY_CODE = "main"; }
+  else if (q.get("demo")) location.replace("demo/");   // 체험 주소를 따로 열면 체험 화면으로 보낸다
+  if (/^[a-z0-9_-]{1,40}$/.test(q.get("c") || "")) ACADEMY_CODE = q.get("c");   // 반마다 주소의 c 가 다르다
 }
-const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c"].filter((n) => new URLSearchParams(location.search).get(n)).map((n) => n + "=" + encodeURIComponent(new URLSearchParams(location.search).get(n))).join("&") : "";
+const LINK = (() => { const q = new URLSearchParams(location.search), has = ["s", "k", "c", "demo"].filter((n) => q.get(n));
+  return has.length ? "?" + has.map((n) => n + "=" + encodeURIComponent(q.get(n))).join("&") : ""; })();
 </script>
 <style>
   :root {
@@ -149,6 +154,10 @@ const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c
   @keyframes rise { from { opacity:0; transform:translateY(8px); } }
   @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
   [hidden] { display:none !important; }
+  .klass { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:12px 0 16px; }
+  .klass b { flex-basis:100%; font-size:15px; }
+  .klass a { display:inline-flex; align-items:center; min-height:44px; padding:0 16px; border:1px solid var(--accent); border-radius:var(--rc, 12px); color:var(--accent); font-weight:600; text-decoration:none; background:#fff; }
+  .klass a:active { transform:scale(.98); }
 </style>
 </head>
 <body>
@@ -159,6 +168,7 @@ const LINK = new URLSearchParams(location.search).get("s") ? "?" + ["s", "k", "c
     <img class="art" alt="" width="96" height="96">
   </div>
   <p class="notice" id="notice" hidden></p>
+  <nav class="klass" id="klass" aria-label="반 고르기" hidden></nav>
   <a class="other" id="other" hidden><span id="otherText"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
 
   <section class="my" id="my" aria-label="내 신청" hidden></section>
@@ -234,6 +244,7 @@ const sorted = () => [...picked].sort((a, b) => (TERM ? DAYS.indexOf(a[0]) - DAY
 const labelKey = (k) => { const [a, time] = k.split(" "); return label(TERM ? { day: a, time } : { date: a, time }); };
 
 async function rpc(name, params) {
+  if (SUPABASE_URL === "demo") return window.parent.demoRpc(name, params);
   let res;
   try {
     res = await fetch(SUPABASE_URL.replace(/\/+$/, "") + "/rest/v1/rpc/" + name, {
@@ -349,6 +360,13 @@ function render() {
   $("week").textContent = TERM ? "다닐 수 있는 요일과 시간을 알려 주세요" : md(board.today) + " ~ " + md(board.until) + " 사이에서 고를 수 있습니다";
   $("notice").textContent = board.notice || "";
   $("notice").hidden = !board.notice;
+  // 본 학원 주소로 들어온 학부모는 여기서 자기 반으로 간다
+  const cs = board.classes || [], kl = $("klass");
+  kl.hidden = !cs.length;
+  kl.replaceChildren(Object.assign(document.createElement("b"), { textContent: "반을 골라 주세요" }), ...cs.map((c) => {
+    const q = new URLSearchParams(location.search); q.set("c", c.code); q.delete("my");
+    return Object.assign(document.createElement("a"), { textContent: c.name, href: "?" + q });
+  }));
   $("other").hidden = TERM || !board.termOpen;
   $("other").href = LINK ? LINK + "&term" : "?term"; $("otherText").textContent = "정규 수업 시간 조사도 받고 있습니다";
   $("max").textContent = "최대 " + board.maxPick + "개";

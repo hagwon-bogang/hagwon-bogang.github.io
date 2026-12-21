@@ -42,6 +42,10 @@ alter table booking add column if not exists batch uuid;                 -- 한 
 alter table booking add column if not exists lesson_date date;           -- 실제 보강 날짜
 alter table booking add column if not exists confirmed_at timestamptz;   -- 원장이 확정한 시각
 alter table booking add column if not exists by_parent boolean not null default false;  -- 학부모가 스스로 취소했는지
+-- 반(클래스). 반 하나가 학원 한 줄이라, 보강 시간표·수업 시간 조사·신청·엑셀이 반마다 따로 모인다
+alter table academy add column if not exists parent_id uuid references academy(id) on delete cascade;  -- 반이면 본 학원
+alter table academy add column if not exists class_name text not null default '';                     -- 반 이름
+alter table academy add column if not exists hidden boolean not null default false;                   -- 지운 반 (자료는 남긴다)
 create index if not exists booking_academy_created on booking (academy_id, created_at);
 
 alter table academy add column if not exists weeks int not null default 4;                  -- 보강을 몇 주 뒤까지 받을지
@@ -105,9 +109,9 @@ create or replace function mk_admin(p_code text, p_key text)
 returns academy language plpgsql stable security definer set search_path to 'public' as $$
 declare a academy;
 begin
-  select * into a from academy where code = p_code;
+  select * into a from academy where code = p_code and not hidden;
   if not found then raise exception '학원을 찾을 수 없습니다.'; end if;
-  if a.admin_key is distinct from btrim(coalesce(p_key, '')) then
+  if coalesce((select p.admin_key from academy p where p.id = a.parent_id), a.admin_key) is distinct from btrim(coalesce(p_key, '')) then
     raise exception '관리자 비밀번호가 맞지 않습니다.';
   end if;
   return a;
@@ -147,12 +151,13 @@ declare
   today date := (now() at time zone 'Asia/Seoul')::date;
   days text[] := array['월','화','수','목','금','토','일'];
 begin
-  select * into a from academy where code = p_code;
+  select * into a from academy where code = p_code and not hidden;
   if not found then raise exception '학원을 찾을 수 없습니다.'; end if;
   return jsonb_build_object(
     'academy', a.name, 'kind', a.kind, 'notice', a.notice, 'maxPick', a.max_pick,
     'today', to_char(today, 'YYYY-MM-DD'), 'until', to_char(today + a.weeks * 7 - 1, 'YYYY-MM-DD'),
-    'termOpen', a.term_open,
+    'termOpen', a.term_open, 'classes', (select coalesce(jsonb_agg(jsonb_build_object('code', c.code, 'name', c.class_name) order by c.created_at), '[]'::jsonb)
+                from academy c where c.parent_id = a.id and not c.hidden),
     -- 쉬는 날과 이미 지난 시간은 내보내지 않는다
     'slots', (select coalesce(jsonb_agg(jsonb_build_object(
                 'date', to_char(today + n, 'YYYY-MM-DD'), 'day', s.slot_day, 'time', s.slot_time, 'cap', s.capacity,
@@ -171,11 +176,12 @@ create or replace function get_term(p_code text)
 returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
 declare a academy; days text[] := array['월','화','수','목','금','토','일'];
 begin
-  select * into a from academy where code = p_code;
+  select * into a from academy where code = p_code and not hidden;
   if not found then raise exception '학원을 찾을 수 없습니다.'; end if;
   return jsonb_build_object(
     'academy', a.name, 'kind', a.kind, 'title', a.term_title, 'open', a.term_open, 'maxPick', a.term_max,
-    'days', to_jsonb(days),
+    'days', to_jsonb(days), 'classes', (select coalesce(jsonb_agg(jsonb_build_object('code', c.code, 'name', c.class_name) order by c.created_at), '[]'::jsonb)
+                from academy c where c.parent_id = a.id and not c.hidden),
     'slots', case when not a.term_open then '[]'::jsonb else
              (select coalesce(jsonb_agg(jsonb_build_object(
                 'day', s.slot_day, 'time', s.slot_time, 'cap', s.capacity,
@@ -213,7 +219,7 @@ declare
   pick jsonb; d text; t text; ld date;
   seen text[] := '{}'; acc jsonb := '[]'; rej jsonb := '[]';
 begin
-  select * into a from academy where code = p_code;
+  select * into a from academy where code = p_code and not hidden;
   if not found then raise exception '학원을 찾을 수 없습니다.'; end if;
   select * into v_name, v_phone from mk_person(p_name, p_phone);
   if p_picks is null or jsonb_typeof(p_picks) <> 'array' or jsonb_array_length(p_picks) = 0 then
@@ -261,7 +267,7 @@ declare
   pick jsonb; d text; t text; cap int; cnt int; n_old int;
   seen text[] := '{}'; acc jsonb := '[]'; rej jsonb := '[]';
 begin
-  select * into a from academy where code = p_code;
+  select * into a from academy where code = p_code and not hidden;
   if not found then raise exception '학원을 찾을 수 없습니다.'; end if;
   if not a.term_open then raise exception '지금은 수업 시간 조사 기간이 아닙니다.'; end if;
   select * into v_name, v_phone from mk_person(p_name, p_phone);
@@ -312,7 +318,7 @@ create or replace function get_my(p_code text, p_batches jsonb)
 returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
 declare a academy; today date := (now() at time zone 'Asia/Seoul')::date; ids uuid[];
 begin
-  select * into a from academy where code = p_code;
+  select * into a from academy where code = p_code and not hidden;
   if not found then raise exception '학원을 찾을 수 없습니다.'; end if;
   select coalesce(array_agg(x::uuid), '{}') into ids from (
     select x from jsonb_array_elements_text(case when jsonb_typeof(p_batches) = 'array' then p_batches else '[]'::jsonb end) x
@@ -335,7 +341,7 @@ create or replace function cancel_my(p_code text, p_batch uuid)
 returns jsonb language plpgsql security definer set search_path to 'public' as $$
 declare a academy; today date := (now() at time zone 'Asia/Seoul')::date; n int;
 begin
-  select * into a from academy where code = p_code;
+  select * into a from academy where code = p_code and not hidden;
   if not found then raise exception '학원을 찾을 수 없습니다.'; end if;
   update booking set cancelled = true, by_parent = true
     where academy_id = a.id and batch = p_batch and not cancelled and lesson_date > today;
@@ -366,6 +372,14 @@ begin
     union select slot_time from term_slot where academy_id = a.id) x;
   return jsonb_build_object(
     'academy', a.name, 'kind', a.kind, 'notice', a.notice, 'maxPick', a.max_pick, 'weeks', a.weeks,
+    'code', a.code, 'klass', a.class_name,
+    'classes', (select coalesce(jsonb_agg(jsonb_build_object('code', c.code, 'name', c.class_name, 'main', c.parent_id is null,
+                  'waiting', (select count(distinct b.batch) from booking b where b.academy_id = c.id and not b.cancelled
+                                and b.confirmed_at is null and b.lesson_date >= today),
+                  'term', (select count(distinct p.batch) from term_pick p where p.academy_id = c.id and not p.cancelled
+                             and p.created_at >= c.term_started_at))
+                  order by c.parent_id is not null, c.created_at), '[]'::jsonb)
+                from academy c where not c.hidden and coalesce(a.parent_id, a.id) in (c.id, c.parent_id)),
     'notifyTopic', a.notify_topic, 'canNotify', to_regproc('net.http_post') is not null,
     'today', to_char(today, 'YYYY-MM-DD'), 'until', to_char(today + a.weeks * 7 - 1, 'YYYY-MM-DD'),
     'days', to_jsonb(days), 'times', to_jsonb(times),
@@ -507,6 +521,7 @@ begin
   end if;
   update academy set kind = p_kind, notice = left(btrim(coalesce(p_notice, '')), 500), max_pick = p_max_pick,
     notify_topic = v_topic, weeks = p_weeks where id = a.id;
+  update academy set kind = p_kind, notify_topic = v_topic where coalesce(a.parent_id, a.id) in (id, parent_id);
   return get_admin_board(p_code, p_key);
 end $$;
 
@@ -624,6 +639,56 @@ begin
   return get_admin_board(p_code, p_key);
 end $$;
 
+-- 반 만들기. 지금 보고 있는 반의 시간표·설정을 그대로 베껴 시작한다 (다시 칠 필요가 없게)
+create or replace function add_class(p_code text, p_key text, p_name text)
+returns jsonb language plpgsql security definer set search_path to 'public' as $$
+declare a academy; r academy; v_name text := btrim(coalesce(p_name, '')); v_code text; v_id uuid;
+begin
+  a := mk_admin(p_code, p_key);
+  select * into r from academy where id = coalesce(a.parent_id, a.id);
+  if char_length(v_name) not between 1 and 20 then raise exception '반 이름을 1~20자로 적어 주세요.'; end if;
+  if exists (select 1 from academy where parent_id = r.id and not hidden and class_name = v_name) then
+    raise exception '같은 이름의 반이 이미 있습니다.';
+  end if;
+  if (select count(*) from academy where parent_id = r.id and not hidden) >= 30 then
+    raise exception '반은 30개까지 만들 수 있습니다.';
+  end if;
+  v_code := 'k' || left(replace(gen_random_uuid()::text, '-', ''), 10);
+  insert into academy (code, name, admin_key, parent_id, class_name, kind, notice, max_pick, weeks, notify_topic, term_max)
+    values (v_code, r.name || ' ' || v_name, r.admin_key, r.id, v_name, r.kind, a.notice, a.max_pick, a.weeks, r.notify_topic, a.term_max)
+    returning id into v_id;
+  insert into slot (academy_id, slot_day, slot_time, capacity)
+    select v_id, slot_day, slot_time, capacity from slot where academy_id = a.id;
+  insert into term_slot (academy_id, slot_day, slot_time, capacity)
+    select v_id, slot_day, slot_time, capacity from term_slot where academy_id = a.id;
+  return jsonb_build_object('code', v_code);
+end $$;
+
+create or replace function rename_class(p_code text, p_key text, p_name text)
+returns jsonb language plpgsql security definer set search_path to 'public' as $$
+declare a academy; v_name text := btrim(coalesce(p_name, ''));
+begin
+  a := mk_admin(p_code, p_key);
+  if a.parent_id is null then raise exception '기본 화면은 이름을 바꿀 수 없습니다.'; end if;
+  if char_length(v_name) not between 1 and 20 then raise exception '반 이름을 1~20자로 적어 주세요.'; end if;
+  if exists (select 1 from academy where parent_id = a.parent_id and not hidden and class_name = v_name and id <> a.id) then
+    raise exception '같은 이름의 반이 이미 있습니다.';
+  end if;
+  update academy set class_name = v_name, name = (select name from academy where id = a.parent_id) || ' ' || v_name where id = a.id;
+  return get_admin_board(p_code, p_key);
+end $$;
+
+-- 반 지우기. 자료는 남기고 목록과 학부모 주소에서만 뺀다
+create or replace function remove_class(p_code text, p_key text)
+returns jsonb language plpgsql security definer set search_path to 'public' as $$
+declare a academy;
+begin
+  a := mk_admin(p_code, p_key);
+  if a.parent_id is null then raise exception '기본 화면은 지울 수 없습니다.'; end if;
+  update academy set hidden = true where id = a.id;
+  return jsonb_build_object('code', (select code from academy where id = a.parent_id));
+end $$;
+
 -- 8. 공개 키로는 아래 함수만 부를 수 있다 ---------------------------------------
 -- 설치 도우미가 부른다. 학원이 하나도 없을 때 한 번만 등록된다 (그 뒤에는 남이 학원을 더 만들 수 없다)
 create or replace function register_academy(p_name text, p_key text)
@@ -667,5 +732,8 @@ grant execute on function
   get_my(text, jsonb),
   get_term_round(text, text, bigint),
   restore_term(text, text, bigint),
-  cancel_my(text, uuid)
+  cancel_my(text, uuid),
+  add_class(text, text, text),
+  rename_class(text, text, text),
+  remove_class(text, text)
   to anon, authenticated;
