@@ -22,7 +22,7 @@ let ACADEMY_CODE = "여기에_학원코드";
   }
   // 체험 화면(demo/) 안에서 열리면 저장소 대신 그 화면 안의 연습용 자료를 쓴다. 밖으로는 아무것도 나가지 않는다
   if (q.get("demo") && window.parent !== window && typeof window.parent.demoRpc === "function") { SUPABASE_URL = "demo"; ACADEMY_CODE = "main"; window.demoRpc = (n, p) => window.parent.demoRpc(n, p); }
-  else if (q.get("demo")) location.replace("../demo/");   // 체험 주소를 따로 열면 체험 화면으로 보낸다
+  else if (q.get("demo")) location.replace("../demo/" + (PIANO ? "?piano" : ""));   // 체험 주소를 따로 열면 체험 화면으로 보낸다
   if (/^[a-z0-9_-]{1,40}$/.test(q.get("c") || "")) ACADEMY_CODE = q.get("c");   // 반마다 주소의 c 가 다르다
 }
 const LINK = (() => { const q = new URLSearchParams(location.search), has = ["s", "k", "c", "demo"].filter((n) => q.get(n));
@@ -624,7 +624,7 @@ if (matchMedia("(prefers-reduced-motion: reduce)").matches) { $("loginArt").remo
 let key = sessionStorage.getItem("makeup-key-" + SUPABASE_URL) || "";
 let board = null, lastJson = "", view = sessionStorage.getItem("makeup-view") || "inbox", extraTimes = [], tExtraTimes = [], newest = null;
 if (!VIEWS.includes(view)) view = "inbox";
-applyKind();
+applyKind(PIANO ? "music" : undefined);
 let ym = "", sel = "", termN = 0, listN = 0, toastView = "inbox";
 
 async function rpc(name, params) {
@@ -1104,6 +1104,7 @@ function arrangeInbox() {
 function setLook(k, v) { if (v === "" || v == null || v === true) delete draft.look[k]; else draft.look[k] = v; paintLook(); }
 const COVER_NAMES = { music: "피아노", study: "책과 공책", lang: "지구본", sports: "도복", art: "붓과 팔레트", code: "노트북", lesson: "두 의자", etc: "꽃과 책", none: "그림 없이", photo: "우리 사진" };
 for (const c in COVER_NAMES) {
+  if (PIANO && !/^(music|lesson|etc|none|photo)$/.test(c)) continue;
   const b = el("button"), i = el("i"); b.type = "button"; b.dataset.c = c;
   if (THEMES[c]) { const im = el("img"); im.alt = ""; im.loading = "lazy"; im.src = "../img/cover/" + c + ".webp"; i.append(im); }
   b.append(i, COVER_NAMES[c]);
@@ -1218,7 +1219,9 @@ function logout(msg) {
 }
 async function enter() {
   try {
-    const b = await rpc("get_admin_board", {});
+    let b = await rpc("get_admin_board", {});
+    // 피아노 전용은 학원 종류를 고르는 칸이 없으므로, 아직 고르지 않은 학원(etc)을 피아노로 정해 준다
+    if (PIANO && b.kind === "etc") b = await rpc("save_settings", { p_kind: "music", p_notice: b.notice, p_max_pick: b.maxPick, p_topic: b.notifyTopic, p_weeks: b.weeks });
     sessionStorage.setItem("makeup-key-" + SUPABASE_URL, key);
     $("login").hidden = true; $("app").hidden = false;
     await loadBrand();
@@ -1246,6 +1249,7 @@ const addRow = (input, list) => () => {
 $("addTime").onclick = addRow("newTime", extraTimes);
 $("tAddTime").onclick = addRow("tNewTime", tExtraTimes);
 for (const k in KINDS) { const o = el("option", KINDS[k][0]); o.value = k; $("sKind").append(o); }
+$("sKind").parentElement.hidden = PIANO;
 $("sKind").onchange = () => applyKind($("sKind").value);
 for (let i = 1; i <= 10; i++) { const o = el("option", i + "개"); o.value = i; $("sMax").append(o); }
 for (let i = 1; i <= 12; i++) { const o = el("option", i + "주 뒤까지"); o.value = i; $("sWeeks").append(o); }
@@ -1316,7 +1320,7 @@ fetch("../ad.json", { cache: "no-store" }).then((r) => r.json()).then((a) => {
 
 if (SUPABASE_URL.startsWith("여기에")) {
   $("login").hidden = false;
-  $("loginError").innerHTML = '아직 설치가 끝나지 않았습니다. <a href="../start/">설치 도우미 열기</a>';
+  $("loginError").innerHTML = '아직 설치가 끝나지 않았습니다. <a href="../start/' + (PIANO ? "?piano" : "") + '">설치 도우미 열기</a>';
   $("loginError").hidden = false;
 } else if (key) enter(); else { $("login").hidden = false; $("key").focus(); }
 </script>

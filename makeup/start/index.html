@@ -186,7 +186,7 @@
     <h2><span class="no">4</span>학원 등록</h2>
     <p>이제부터는 모두 한글입니다. 아래 두 칸만 채우면 됩니다</p>
     <ol>
-      <li><b>학원 이름</b>을 적습니다. 학부모가 보는 화면 맨 위에 그대로 나옵니다 (예: 햇살 음악학원)</li>
+      <li><b>학원 이름</b>을 적습니다. 학부모가 보는 화면 맨 위에 그대로 나옵니다 (예: 햇살 <span id="eg">음악학원</span>)</li>
       <li><b>원장 비밀번호</b>로 쓸 숫자 12자리를 새로 정해 적습니다. 원장님만 아는 숫자여야 합니다</li>
       <li>정한 숫자를 <b>종이나 휴대폰 메모에 지금 적어 둡니다</b>. 잊으면 찾아 드릴 방법이 없습니다</li>
       <li><b>등록하기</b>를 누릅니다. <b>등록되었습니다</b>가 나오고 5번이 열립니다</li>
@@ -221,7 +221,7 @@
   <section id="s6">
     <h2><span class="no">6</span>원장 화면 처음 쓰기</h2>
     <p>원장 화면을 열면 가장 먼저 비밀번호를 묻습니다</p>
-    <figure class="pic"><img src="img/6-login.webp" alt="원장 화면 로그인. 비밀번호 칸에 1번, 들어가기 단추에 2번 표시" width="460" height="420" loading="lazy"><figcaption>사진 8. 원장 화면 첫 모습</figcaption></figure>
+    <figure class="pic"><img src="img/6-login.webp" data-piano="img/piano-login.webp" alt="원장 화면 로그인. 비밀번호 칸에 1번, 들어가기 단추에 2번 표시" width="460" height="420" loading="lazy"><figcaption>사진 8. 원장 화면 첫 모습</figcaption></figure>
     <ol>
       <li>4번에서 정한 <b>숫자 12자리</b>를 넣고 <b>들어가기</b>를 누릅니다</li>
       <li>메뉴(컴퓨터는 왼쪽, 휴대폰은 맨 아래)에서 <b>보강 시간</b>을 누릅니다. 보강을 받을 요일·시간마다 <b>정원(몇 명)</b>을 고릅니다. 받지 않는 시간은 <b>닫힘</b>으로 둡니다 (사진 9)</li>
@@ -230,8 +230,8 @@
       <li>학부모가 신청하면 <b>신청함</b>에 이름과 원하는 시간이 뜹니다. 그중 하나를 골라 <b>이 시간으로 확정</b>을 누르면 끝입니다 (사진 12)</li>
     </ol>
     <figure class="pic"><img src="img/6-slots.webp" alt="원장 화면의 보강 시간 표. 요일과 시간마다 정원을 고르는 칸에 1번 표시" width="725" height="634" loading="lazy"><figcaption>사진 9. 보강 시간 정하기</figcaption></figure>
-    <figure class="pic"><img src="img/6-look.webp" alt="원장 화면의 꾸미기. 로고 고르기에 1번, 표지 그림에 2번, 저장 단추에 3번 표시. 오른쪽에 학부모 화면 미리 보기" width="936" height="824" loading="lazy"><figcaption>사진 10. 로고와 표지 고르기</figcaption></figure>
-    <figure class="pic"><img src="img/6-link.webp" alt="원장 화면의 설정. 학부모에게 보낼 주소 옆 복사 단추에 1번 표시" width="725" height="634" loading="lazy"><figcaption>사진 11. 학부모에게 보낼 주소 복사</figcaption></figure>
+    <figure class="pic"><img src="img/6-look.webp" data-piano="img/piano-look.webp" alt="원장 화면의 꾸미기. 로고 고르기에 1번, 표지 그림에 2번, 저장 단추에 3번 표시. 오른쪽에 학부모 화면 미리 보기" width="936" height="824" loading="lazy"><figcaption>사진 10. 로고와 표지 고르기</figcaption></figure>
+    <figure class="pic"><img src="img/6-link.webp" data-piano="img/piano-link.webp" alt="원장 화면의 설정. 학부모에게 보낼 주소 옆 복사 단추에 1번 표시" width="725" height="634" loading="lazy"><figcaption>사진 11. 학부모에게 보낼 주소 복사</figcaption></figure>
     <figure class="pic"><img src="img/6-inbox.webp" alt="원장 화면의 신청함. 이 시간으로 확정 단추에 1번 표시" width="725" height="634" loading="lazy"><figcaption>사진 12. 들어온 신청 확정하기</figcaption></figure>
     <p class="hint">사진 9~12는 연습용 화면을 찍은 것입니다. 눌러 보며 익히려면 맨 위의 <b>먼저 써 보기</b>를 이용하세요</p>
   </section>
@@ -243,6 +243,11 @@ const say = (id, text, good) => { $(id).textContent = text; $(id).className = "m
 const open = (n) => { $("s" + n).classList.remove("wait"); for (const e of $("s" + n).querySelectorAll("[disabled]")) e.disabled = false; for (const e of $("s" + n).querySelectorAll("[aria-disabled]")) e.removeAttribute("aria-disabled"); };
 const done = (n) => $("s" + n).classList.add("ok");
 let ref = "", key = "", sql = "";
+if (PIANO) {
+  document.title = "피아노 학원 " + document.title; document.querySelector("h1").textContent = "피아노 학원 설치 도우미"; $("eg").textContent = "피아노학원";
+  document.querySelector(".try a").href += "?piano";
+  for (const i of document.querySelectorAll("[data-piano]")) i.src = i.dataset.piano;   // 다른 학원 종류가 찍힌 사진만 바꾼다
+}
 
 fetch("setup.sql").then((r) => (r.ok ? r.text() : "")).then((t) => { sql = t; }).catch(() => {});
 
@@ -278,7 +283,7 @@ async function call(name, params) {
   return { status: res.status, body };
 }
 function finish(note) {
-  const url = new URL("../admin/", location.href).href + "?s=" + ref + "&k=" + encodeURIComponent(key);
+  const url = new URL("../admin/", location.href).href + "?s=" + ref + "&k=" + encodeURIComponent(key) + (PIANO ? "&piano" : "");
   $("adminUrl").value = url; $("openAdmin").href = url;
   open(5); done(4);
   if (note) say("m4", note, true);

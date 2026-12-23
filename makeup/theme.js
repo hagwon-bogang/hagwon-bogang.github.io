@@ -2,6 +2,7 @@
 // 다시 나누기(재배포)·판매·이름을 바꿔 내놓기, ACCELSSAM 표시를 지우거나 가리는 것은 허락하지 않습니다. 자세한 조건은 LICENSE.txt
 // 학원 종류별 테마. 원장 화면과 학부모 화면이 같이 쓴다 (종류는 원장 화면 설정에서 고른다)
 // accent: 대표색(흰 글씨가 읽히는 진하기) · deep: 표지 그림의 벽 색(그림 위 글씨가 읽히게 받쳐 준다) · r/rc: 카드·단추 모서리 · num: 제목·숫자 글씨
+const PIANO = /[?&]piano\b/.test(location.search);   // 피아노 학원 전용 주소(/piano/)로 들어오면 붙는 표시. 다른 학원 종류의 그림과 말을 숨긴다
 const KO = ',"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
 const SERIF = '"Name Serif"' + KO;   // 본명조 (font/font.css)
 const THEMES = {

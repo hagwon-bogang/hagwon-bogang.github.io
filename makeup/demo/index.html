@@ -60,7 +60,8 @@
 <script type="module">
 // 가입 없이 써 보는 화면. 실제 설치 글(setup.sql)을 이 창 안의 연습용 저장소(PGlite)에 그대로 설치해서 돌린다.
 // 그래서 진짜와 똑같이 움직이고, 적은 내용은 어디로도 나가지 않는다.
-const KEY = "000000000000";
+const KEY = "000000000000", NAME = PIANO ? "체험 피아노학원" : "체험 음악학원";
+if (PIANO) { document.title = "피아노 학원 " + document.title; document.querySelector(".go").href += "?piano"; }
 let db;
 const call = async (fn, params) => {
   if (!/^[a-z_]+$/.test(fn)) throw new Error("없는 기능입니다.");
@@ -73,10 +74,10 @@ const call = async (fn, params) => {
 async function seed() {
   const A = (fn, x = {}) => call(fn, { p_code: "main", p_key: KEY, ...x });
   const P = (name, phone, picks) => call("submit_booking", { p_code: "main", p_name: name, p_phone: phone, p_memo: "", p_picks: picks });
-  await call("register_academy", { p_name: "체험 음악학원", p_key: KEY });
+  await call("register_academy", { p_name: NAME, p_key: KEY });
   for (const d of ["월", "화", "수", "목", "금"]) for (const t of ["15:00", "16:00", "17:00"]) await A("set_capacity", { p_day: d, p_time: t, p_cap: 2 });
   await A("save_settings", { p_kind: "music", p_notice: "보강은 수업 전날까지 신청해 주세요.", p_max_pick: 3, p_topic: "", p_weeks: 4 });
-  await A("save_brand", { p_name: "체험 음악학원", p_tagline: "한 음씩 바르게, 오래 남는 연주", p_logo: "", p_photo: "", p_look: {} });
+  await A("save_brand", { p_name: NAME, p_tagline: "한 음씩 바르게, 오래 남는 연주", p_logo: "", p_photo: "", p_look: {} });
   const b = await call("get_board", { p_code: "main" }), s = b.slots.filter((x) => x.date > b.today).map((x) => ({ date: x.date, time: x.time }));
   await P("김하은", "010-0000-0001", [s[0], s[4]]);
   await P("이준서", "010-0000-0002", [s[1]]);
@@ -114,7 +115,7 @@ window.demoRpc = async (fn, params) => {
 try {
   await ready;
   sessionStorage.setItem("makeup-key-demo", KEY);   // 체험에서는 비밀번호 없이 바로 들어간다
-  admin = frame("sa", "../admin/?demo=1", "원장님 화면");
+  admin = frame("sa", "../admin/?demo=1" + (PIANO ? "&piano" : ""), "원장님 화면");
   frame("sp", "../?demo=1", "학부모 화면");
   document.getElementById("wait").hidden = true;
   document.getElementById("stage").hidden = false;
