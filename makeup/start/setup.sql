@@ -17,6 +17,10 @@ create table if not exists academy (
 );
 alter table academy add column if not exists notify_topic text not null default '';  -- 휴대폰 알림(ntfy) 주제 이름
 alter table academy add column if not exists kind text not null default 'etc';       -- 학원 종류 (화면의 로고와 색)
+alter table academy add column if not exists logo text not null default '';          -- 학부모 화면 표지에 나오는 학원 로고 (작게 줄인 그림)
+alter table academy add column if not exists tagline text not null default '';       -- 표지의 소개 한 줄
+alter table academy add column if not exists photo text not null default '';         -- 표지에 쓸 우리 학원 사진 (작게 줄인 그림)
+alter table academy add column if not exists look jsonb not null default '{}';        -- 꾸미기: 표지 그림·색·글씨·화면 구성
 
 create table if not exists slot (
   academy_id uuid not null references academy(id) on delete cascade,
@@ -689,6 +693,39 @@ begin
   return jsonb_build_object('code', (select code from academy where id = a.parent_id));
 end $$;
 
+-- 꾸미기: 학원 이름·로고·사진·소개 한 줄과 화면 모양. 반 화면에도 본 학원 것이 나온다. 그림이 커서 3초마다 읽는 get_board 에는 넣지 않는다
+create or replace function get_brand(p_code text)
+returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
+declare a academy; r academy;
+begin
+  select * into a from academy where code = p_code and not hidden;
+  if not found then raise exception '학원을 찾을 수 없습니다.'; end if;
+  select * into r from academy where id = coalesce(a.parent_id, a.id);
+  return jsonb_build_object('name', r.name, 'className', a.class_name, 'logo', r.logo, 'photo', r.photo, 'tagline', r.tagline, 'look', r.look);
+end $$;
+
+create or replace function save_brand(p_code text, p_key text, p_name text, p_tagline text, p_logo text, p_photo text, p_look jsonb)
+returns jsonb language plpgsql security definer set search_path to 'public' as $$
+declare
+  a academy; v_id uuid;
+  v_name text := btrim(coalesce(p_name, '')); v_tag text := btrim(coalesce(p_tagline, ''));
+  v_look jsonb := coalesce(p_look, '{}'::jsonb); pic text;
+begin
+  a := mk_admin(p_code, p_key); v_id := coalesce(a.parent_id, a.id);
+  if char_length(v_name) not between 1 and 40 then raise exception '학원 이름을 1~40자로 적어 주세요.'; end if;
+  if char_length(v_tag) > 40 then raise exception '소개는 40자까지 적을 수 있습니다.'; end if;
+  if char_length(coalesce(p_logo, '')) > 200000 or char_length(coalesce(p_photo, '')) > 500000 then raise exception '그림이 너무 큽니다.'; end if;
+  foreach pic in array array[coalesce(p_logo, ''), coalesce(p_photo, '')] loop
+    if pic <> '' and pic !~ '^data:image/(png|webp|jpeg);base64,[A-Za-z0-9+/]+=*$' then raise exception '그림 파일만 넣을 수 있습니다.'; end if;
+  end loop;
+  if jsonb_typeof(v_look) <> 'object' or char_length(v_look::text) > 1500 or coalesce(v_look->>'color', '') !~ '^(#[0-9a-f]{6})?$' then
+    raise exception '꾸미기 값이 올바르지 않습니다.';
+  end if;
+  update academy set name = v_name, tagline = v_tag, logo = coalesce(p_logo, ''), photo = coalesce(p_photo, ''), look = v_look where id = v_id;
+  update academy set name = v_name || ' ' || class_name where parent_id = v_id;   -- 반 화면의 이름도 같이 바뀐다
+  return get_brand(p_code);
+end $$;
+
 -- 8. 공개 키로는 아래 함수만 부를 수 있다 ---------------------------------------
 -- 설치 도우미가 부른다. 학원이 하나도 없을 때 한 번만 등록된다 (그 뒤에는 남이 학원을 더 만들 수 없다)
 create or replace function register_academy(p_name text, p_key text)
@@ -713,6 +750,8 @@ revoke all on function mk_admin(text, text), mk_notify(text, text, text), mk_lef
 grant execute on function
   get_board(text),
   get_term(text),
+  get_brand(text),
+  save_brand(text, text, text, text, text, text, jsonb),
   submit_booking(text, text, text, text, jsonb),
   submit_term(text, text, text, text, int, jsonb),
   get_admin_board(text, text),

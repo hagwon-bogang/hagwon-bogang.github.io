@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#fafafa">
 <title>원장 화면</title>
+<link rel="stylesheet" href="../font/font.css">
 <link rel="icon" href="data:,">
 <script src="../theme.js"></script>
 <script>
@@ -20,7 +21,7 @@ let ACADEMY_CODE = "여기에_학원코드";
     SUPABASE_URL = "https://" + s + ".supabase.co"; SUPABASE_KEY = k; ACADEMY_CODE = "main";
   }
   // 체험 화면(demo/) 안에서 열리면 저장소 대신 그 화면 안의 연습용 자료를 쓴다. 밖으로는 아무것도 나가지 않는다
-  if (q.get("demo") && window.parent !== window && typeof window.parent.demoRpc === "function") { SUPABASE_URL = "demo"; ACADEMY_CODE = "main"; }
+  if (q.get("demo") && window.parent !== window && typeof window.parent.demoRpc === "function") { SUPABASE_URL = "demo"; ACADEMY_CODE = "main"; window.demoRpc = (n, p) => window.parent.demoRpc(n, p); }
   else if (q.get("demo")) location.replace("../demo/");   // 체험 주소를 따로 열면 체험 화면으로 보낸다
   if (/^[a-z0-9_-]{1,40}$/.test(q.get("c") || "")) ACADEMY_CODE = q.get("c");   // 반마다 주소의 c 가 다르다
 }
@@ -30,13 +31,13 @@ const LINK = (() => { const q = new URLSearchParams(location.search), has = ["s"
 <style>
   :root {
     --bg:color-mix(in srgb, var(--accent) 3%, #fafafa); --card:#fff; --raised:color-mix(in srgb, var(--accent) 5%, #f4f4f5); --line:rgba(23,23,23,.1);
-    --deep:color-mix(in srgb, var(--accent) 38%, #0c0c0d); --r:14px; --rc:10px; --numfont:inherit;   /* 학원 종류별 테마가 바꾼다 (theme.js) */
+    --deep:#1f1f22; --serif:serif; --r:14px; --rc:10px; --numfont:inherit;   /* 학원 종류별 테마가 바꾼다 (theme.js) */
     --ink:#171717; --sub:#525252; --muted:#737373;
     --accent:#1d6b52; --accent-soft:color-mix(in srgb, var(--accent) 10%, #fff); --bad:#b42318;
     --ease:cubic-bezier(.22,1,.36,1);
   }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif; -webkit-font-smoothing:antialiased; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif; word-break:keep-all; overflow-wrap:anywhere; -webkit-font-smoothing:antialiased; }
   .ic { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
   h1 { font-size:28px; line-height:1.2; font-weight:600; margin:0; font-family:var(--numfont); }
   h2 { font-size:17px; font-weight:600; margin:0 0 12px; }
@@ -55,6 +56,7 @@ const LINK = (() => { const q = new URLSearchParams(location.search), has = ["s"
   .btn:active { transform:scale(.98); }
   .btn.main { background:var(--accent); border-color:var(--accent); color:#fff; }
   .btn.main:hover { background:color-mix(in srgb, var(--accent) 86%, #000); }
+  .btn:disabled { opacity:.4; cursor:default; }
   .btn.bad { color:var(--bad); }
   .btn.armed { background:var(--bad); border-color:var(--bad); color:#fff; }
   .btn.sm { min-height:36px; padding:0 12px; font-size:14px; border-radius:8px; }
@@ -78,7 +80,7 @@ const LINK = (() => { const q = new URLSearchParams(location.search), has = ["s"
   .side { position:sticky; top:0; height:100vh; padding:20px 12px; background:var(--deep); color:#fff; display:flex; flex-direction:column; }
   .side :focus-visible { outline-color:#fff; }
   .brand { display:flex; align-items:center; gap:10px; padding:4px 8px 20px; font-weight:600; }
-  .brand img { width:28px; height:28px; flex:none; border-radius:8px; box-shadow:0 0 0 1px rgba(255,255,255,.22); }
+  .brand img { width:32px; height:32px; flex:none; border-radius:8px; object-fit:contain; background:#fff; box-shadow:0 0 0 1px rgba(255,255,255,.22); }
   .brand span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   nav { display:flex; flex-direction:column; gap:4px; }
   nav button { display:flex; align-items:center; gap:10px; height:40px; padding:0 12px; border:0; border-radius:8px; background:none; color:rgba(255,255,255,.72); font:inherit; cursor:pointer; text-align:left;
@@ -103,18 +105,18 @@ const LINK = (() => { const q = new URLSearchParams(location.search), has = ["s"
   @keyframes rise { from { opacity:0; transform:translateY(6px); } }
   @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
 
-  /* 신청함 */
-  .hero { position:relative; display:flex; align-items:center; gap:24px; min-height:136px; padding:20px 24px 20px 28px; margin-bottom:16px; border-radius:var(--r); overflow:hidden;
-          background:var(--accent-soft); border:1px solid color-mix(in srgb, var(--accent) 16%, transparent); }
-  .hero::before { content:""; position:absolute; inset:0; background:var(--pattern); opacity:.16; -webkit-mask-image:linear-gradient(to right, transparent 35%, #000); mask-image:linear-gradient(to right, transparent 35%, #000); }
-  .hero > * { position:relative; }
-  .hero > div { flex:1; min-width:0; }
-  .hero-date { font-size:14px; font-weight:500; color:var(--accent); font-variant-numeric:tabular-nums; }
-  .hero-main { margin-top:4px; font-size:26px; line-height:1.25; font-weight:600; font-family:var(--numfont); }
+  /* 신청함. 놓는 순서와 보일 것은 꾸미기에서 정한다 */
+  #v-inbox { display:flex; flex-direction:column; gap:24px; } #v-inbox > * { margin:0; } #ad { order:9; }
+  .home.one { grid-template-columns:minmax(0,1fr); } .stats.nums { grid-template-columns:repeat(3,minmax(0,1fr)); } .stats.only { grid-template-columns:minmax(0,1fr); }
+  .hero { position:relative; min-height:168px; padding:24px 28px; margin-bottom:16px; border-radius:var(--r); overflow:hidden; background:var(--deep); color:#fbf7ee; }
+  .hero > div { position:relative; z-index:1; max-width:62%; }
+  .hero::after { content:""; position:absolute; inset:0; background:linear-gradient(to right, var(--deep) 42%, transparent 88%); }
+  .hero-date { font-size:14px; font-variant-numeric:tabular-nums; opacity:.86; }
+  .hero-main { margin-top:4px; font-size:27px; line-height:1.3; font-weight:600; font-family:var(--serif); }
   .hero-list { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
-  .hero-list span { padding:4px 10px; border-radius:var(--rc); background:var(--card); border:1px solid var(--line); font-size:14px; font-variant-numeric:tabular-nums; }
-  .hero-list span b { font-weight:600; margin-right:6px; }
-  .hero .art { width:112px; height:112px; flex:none; border-radius:calc(var(--r) + 4px); background:var(--card); }
+  .hero-list span { padding:4px 12px; border-radius:var(--rc); border:1px solid rgba(251,247,238,.32); font-size:14px; font-variant-numeric:tabular-nums; }
+  .hero-list span b { font-weight:600; margin-right:8px; }
+  .hero .scene { position:absolute; right:0; top:0; width:58%; height:100%; object-fit:cover; object-position:50% 78%; }
   .stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.6fr); gap:16px; margin-bottom:24px; }
   .stat { padding:16px 20px; }
   .stat p { font-size:14px; color:var(--sub); }
@@ -188,6 +190,39 @@ const LINK = (() => { const q = new URLSearchParams(location.search), has = ["s"
   .ev .act { margin-left:auto; display:flex; gap:8px; }
 
   /* 설정 */
+  /* 꾸미기 */
+  .lookwrap { display:grid; grid-template-columns:minmax(0,1fr) clamp(300px, 32vw, 376px); gap:32px; align-items:start; }
+  .lookwrap h2 { margin-bottom:4px; }
+  .lookwrap .card > * + *, .lookwrap form > * + * { margin-top:16px; } .lookwrap .card > h2 + .sub { margin-top:0; }
+  .pv { order:1; position:sticky; top:24px; }
+  .pv iframe { display:block; width:100%; height:min(720px, calc(100vh - 88px)); border:8px solid #171717; border-radius:32px; background:var(--card); }
+  .pv p { margin-bottom:12px; }
+  .covers { align-items:start; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; }
+  .covers button { padding:0; border:0; background:none; font:inherit; font-size:13px; color:var(--sub); cursor:pointer; text-align:center; }
+  .covers i { position:relative; display:grid; place-items:center; aspect-ratio:1; margin-bottom:4px; border-radius:var(--rc); overflow:hidden; background:var(--deep); color:#fff; font-style:normal; outline:1px solid var(--line); outline-offset:-1px; }
+  .covers img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 100%; display:block; }
+  .covers i.add { background:var(--raised); color:var(--muted); }
+  .covers [aria-pressed="true"] { color:var(--accent); font-weight:600; } .covers [aria-pressed="true"] i { outline:3px solid var(--accent); outline-offset:-3px; }
+  .sws { display:flex; flex-wrap:wrap; gap:8px; }
+  .sws button { width:44px; height:44px; padding:0; border:4px solid var(--card); border-radius:50%; background:var(--c); outline:1px solid var(--line); cursor:pointer; }
+  .sws button[aria-pressed="true"] { outline:2px solid var(--ink); }
+  .sws button.auto { width:auto; padding:0 16px; border:0; border-radius:var(--rc); background:var(--card); font:inherit; font-size:15px; }
+  .sws label { display:inline-flex; align-items:center; gap:8px; padding-left:4px; font-size:15px; }
+  .sws input { width:44px; height:44px; padding:4px; cursor:pointer; }
+  .opt { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; } .opt > span { min-width:72px; font-size:15px; color:var(--sub); }
+  .segs { display:inline-flex; padding:4px; gap:4px; border-radius:var(--rc); background:var(--raised); }
+  .segs button { min-height:40px; padding:0 16px; border:0; border-radius:max(4px, calc(var(--rc) - 4px)); background:none; font:inherit; font-size:15px; color:var(--sub); cursor:pointer; transition:background-color .15s var(--ease); }
+  .segs button[aria-pressed="true"] { background:var(--card); color:var(--ink); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .ck { display:flex; align-items:center; gap:12px; min-height:44px; cursor:pointer; }
+  .ck input { width:20px; height:20px; margin:0; accent-color:var(--accent); flex:none; }
+  .ords { list-style:none; margin:0; padding:0; } .ords li { display:flex; align-items:center; gap:8px; padding:8px 0; border-top:1px solid var(--line); }
+  .ords li > div { flex:1; display:flex; flex-wrap:wrap; gap:0 24px; }
+  .ords .btn { width:44px; padding:0; }
+  .names { list-style:none; margin:0; padding:0; } .names li { display:flex; flex-wrap:wrap; gap:8px; align-items:center; } .names li + li { margin-top:8px; }
+  .logobox { display:grid; place-items:center; min-width:72px; height:72px; padding:8px; border:1px dashed rgba(23,23,23,.28); border-radius:var(--rc); color:var(--muted); font-size:13px; }
+  .logobox img { display:block; height:56px; max-width:200px; object-fit:contain; }
+  .savebar { position:sticky; bottom:0; z-index:2; display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:16px; padding:12px 16px; border:1px solid var(--line); border-radius:var(--r); background:var(--card); box-shadow:0 8px 24px rgba(0,0,0,.08); }
+
   .set { max-width:680px; }
   .set ol { margin:8px 0 0; padding-left:20px; color:var(--sub); font-size:15px; }
   .set ol li + li { margin-top:4px; }
@@ -254,11 +289,12 @@ const LINK = (() => { const q = new URLSearchParams(location.search), has = ["s"
   .pill i { width:8px; height:8px; border-radius:50%; background:#a3a3a3; }
   .pill.live { color:var(--accent); font-weight:500; } .pill.live i { background:var(--accent); }
 
+  @media (max-width:1000px) { .lookwrap { display:block; } .pv { position:static; margin-bottom:24px; } .pv iframe { max-width:376px; height:440px; margin:0 auto; } }
   @media (max-width:860px) {
     #app { display:block; padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
     .side { position:fixed; top:auto; bottom:0; left:0; right:0; height:auto; z-index:5; padding:4px 8px calc(4px + env(safe-area-inset-bottom)); }
     .brand, .side-foot { display:none; }
-    .hero { gap:12px; min-height:0; padding:16px; } .hero-main { font-size:21px; } .hero .art { width:72px; height:72px; }
+    .hero { min-height:136px; padding:20px; } .hero-main { font-size:22px; }
     nav { flex-direction:row; }
     nav button { flex:1; flex-direction:column; justify-content:center; gap:2px; height:56px; padding:0; font-size:12px; position:relative; }
     nav button .n { position:absolute; top:4px; left:calc(50% + 6px); margin:0; }
@@ -272,6 +308,7 @@ const LINK = (() => { const q = new URLSearchParams(location.search), has = ["s"
     .stat { padding:12px; } .stat b { font-size:24px; }
     .pick, .req-head, .ev { padding-left:16px; padding-right:16px; }
     .req-memo { margin-left:16px; margin-right:16px; }
+    .savebar { bottom:calc(64px + env(safe-area-inset-bottom)); }
     #toast { bottom:calc(76px + env(safe-area-inset-bottom)); }
   }
 </style>
@@ -282,6 +319,9 @@ const LINK = (() => { const q = new URLSearchParams(location.search), has = ["s"
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></symbol>
   <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/></symbol>
   <symbol id="i-set" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/></symbol>
+  <symbol id="i-look" viewBox="0 0 24 24"><path d="m14.6 17.900-10.700-2.900M18.400 2.600a2.100 2.100 0 0 1 3 3L17.400 9.600l1 1a2 2 0 0 1 0 2.800l-.6.6-7.800-7.800.6-.6a2 2 0 0 1 2.800 0l1 1zM9 8c-1.800 2.700-4 3.500-6.600 3.800a.5.5 0 0 0-.3.800l7.300 8.900a1 1 0 0 0 1.200.200C12.700 20.400 16 16.800 16 15"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+  <symbol id="i-dn" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
@@ -316,7 +356,8 @@ const LINK = (() => { const q = new URLSearchParams(location.search), has = ["s"
       <button type="button" data-v="inbox"><svg class="ic"><use href="#i-inbox"/></svg>신청함<span class="n" id="navCount" hidden></span></button>
       <button type="button" data-v="plan"><svg class="ic"><use href="#i-cal"/></svg>일정</button>
       <button type="button" data-v="grid"><svg class="ic"><use href="#i-clock"/></svg>보강 시간</button>
-      <button type="button" data-v="term"><svg class="ic"><use href="#i-table"/></svg>시간 조사<span class="n" id="navTerm" hidden></span></button>
+      <button type="button" data-v="term" id="navTermBtn"><svg class="ic"><use href="#i-table"/></svg>시간 조사<span class="n" id="navTerm" hidden></span></button>
+      <button type="button" data-v="look"><svg class="ic"><use href="#i-look"/></svg>꾸미기</button>
       <button type="button" data-v="set"><svg class="ic"><use href="#i-set"/></svg>설정</button>
     </nav>
     <div class="side-foot"><b>보강 받는 기간</b><span class="num" id="footRange"></span></div>
@@ -336,17 +377,17 @@ const LINK = (() => { const q = new URLSearchParams(location.search), has = ["s"
     </form>
 
     <section class="view" id="v-inbox" hidden>
-      <div class="hero">
+      <div class="hero" id="hero">
         <div><p class="hero-date" id="heroDate"></p><p class="hero-main" id="heroMain"></p><div class="hero-list" id="heroList"></div></div>
-        <img class="art kindart" alt="" width="112" height="112">
+        <img class="scene" alt="">
       </div>
-      <div class="stats">
+      <div class="stats" id="stats">
         <div class="card stat" id="statHot"><p>확인할 신청</p><b id="sPending">0</b></div>
         <div class="card stat"><p>확정된 보강</p><b id="sOk">0</b></div>
         <div class="card stat"><p>조사 응답</p><b id="sTerm">0</b></div>
-        <div class="card stat week"><p>앞으로 7일</p><div class="strip" id="strip"></div></div>
+        <div class="card stat week" id="weekBox"><p>앞으로 7일</p><div class="strip" id="strip"></div></div>
       </div>
-      <div class="home">
+      <div class="home" id="home">
         <div>
           <div class="card" id="guide" hidden>
             <div class="guidehead"><div><h2>이렇게 시작합니다</h2><p class="sub">세 가지만 하면 됩니다</p></div></div>
@@ -360,7 +401,7 @@ const LINK = (() => { const q = new URLSearchParams(location.search), has = ["s"
           <div class="stack" id="reqs"></div>
           <details class="done" id="doneBox" hidden><summary id="doneSum"></summary><div class="stack" id="doneReqs"></div></details>
         </div>
-        <aside class="card next">
+        <aside class="card next" id="nextBox">
           <h2>다가오는 보강</h2>
           <div id="next"></div>
           <button class="btn sm" id="nextAll" type="button" style="margin-top:12px">일정 달력 보기</button>
@@ -440,6 +481,59 @@ const LINK = (() => { const q = new URLSearchParams(location.search), has = ["s"
       </div>
     </section>
 
+    <section class="view" id="v-look" hidden>
+      <p class="card" id="lookOld" hidden>꾸미기를 쓰려면 설치 도우미의 2번(설치 글 붙여넣기)을 한 번 더 해 주세요. 쌓인 신청은 그대로 남습니다</p>
+      <div class="lookwrap" id="lookWrap" hidden>
+        <aside class="pv"><p class="sub">학부모가 보는 화면</p><iframe id="pv" title="학부모 화면 미리 보기"></iframe></aside>
+        <div class="stack">
+          <div class="card">
+            <h2>학원 이름과 로고</h2>
+            <label class="f">학원 이름<input id="lName" maxlength="40"></label>
+            <label class="f">소개 한 줄 (선택)<input id="lTag" maxlength="40" placeholder="한 음씩 바르게, 오래 남는 연주"></label>
+            <div class="row">
+              <span class="logobox"><img id="lLogo" alt="지금 로고" hidden><span id="lNoLogo">로고 없음</span></span>
+              <input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+              <button class="btn" id="logoPick" type="button">로고 고르기</button>
+              <button class="btn" id="logoDrop" type="button">로고 빼기</button>
+            </div>
+          </div>
+          <div class="card" id="nameCard">
+            <h2>반 이름</h2><p class="sub">적고 바꾸기를 누르면 바로 바뀝니다. 신청 주소는 그대로라 다시 보낼 필요가 없습니다</p>
+            <ul class="names" id="names"></ul>
+          </div>
+          <div class="card">
+            <h2>표지 그림</h2>
+            <div class="covers" id="covers"></div>
+            <input id="photoFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+            <div class="opt"><span>표지 크기</span><div class="segs" data-k="size"><button type="button" data-val="">크게</button><button type="button" data-val="small">작게</button></div></div>
+          </div>
+          <div class="card">
+            <h2>색과 글씨</h2>
+            <div class="sws" id="sws"></div>
+            <p class="muted" id="colorNote" hidden>글씨가 잘 읽히도록 고른 색을 조금 진하게 맞췄습니다</p>
+            <div class="opt"><span>글씨체</span><div class="segs" data-k="font"><button type="button" data-val="">명조</button><button type="button" data-val="sans">고딕</button></div></div>
+            <div class="opt"><span>모서리</span><div class="segs" data-k="corner"><button type="button" data-val="">기본</button><button type="button" data-val="square">반듯하게</button><button type="button" data-val="round">둥글게</button></div></div>
+          </div>
+          <div class="card">
+            <h2>학부모 화면 구성</h2>
+            <label class="f">보강 신청 화면 제목<input id="lTitle" maxlength="20" placeholder="보강 신청"></label>
+            <div>
+              <label class="ck"><input type="checkbox" data-on="seats">남은 자리 수 보이기</label>
+              <label class="ck"><input type="checkbox" data-on="memo">남기실 말씀 칸 보이기</label>
+              <label class="ck"><input type="checkbox" data-on="termLink">보강 화면에 수업 시간 조사 안내 보이기</label>
+            </div>
+          </div>
+          <div class="card">
+            <h2>원장 화면 구성</h2><p class="sub">신청함에 보일 것과 순서를 정합니다</p>
+            <ul class="ords" id="ords"></ul>
+            <label class="ck"><input type="checkbox" data-on="termMenu">시간 조사 메뉴 보이기</label>
+            <label class="f">처음 열리는 화면<select id="lStart"></select></label>
+          </div>
+          <div class="savebar"><button class="btn main" id="lookSave" type="button">저장</button><button class="btn" id="lookUndo" type="button">되돌리기</button><button class="btn" id="lookReset" type="button">기본 모양으로</button><span class="muted" id="lookState" role="status"></span></div>
+        </div>
+      </div>
+    </section>
+
     <section class="view set stack" id="v-set" hidden>
       <div class="card">
         <h2>학부모에게 보낼 주소</h2>
@@ -449,7 +543,7 @@ const LINK = (() => { const q = new URLSearchParams(location.search), has = ["s"
       </div>
       <div class="card stack">
         <h2>학원과 보강 신청 화면</h2>
-        <label class="f">학원 종류 (그림과 색이 바뀝니다)<select id="sKind"></select></label>
+        <label class="f">학원 종류 (기본 표지와 색이 정해집니다. 더 바꾸려면 꾸미기 화면에서)<select id="sKind"></select></label>
         <label class="f">맨 위 안내문<textarea id="sNotice" rows="3" maxlength="500"></textarea></label>
         <label class="f">한 사람이 고를 수 있는 보강 시간<select id="sMax"></select></label>
         <label class="f">보강을 몇 주 뒤까지 받을지<select id="sWeeks"></select></label>
@@ -504,17 +598,20 @@ const KINDS = {
   lesson: ["개인 레슨·과외",    "#7a5c00", '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'],
   etc:    ["기타 교육",         "#1d6b52", '<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2.500 9 2.500 12 0v-5"/>'],
 };
+let brand = null, draft = null;   // 학원 이름·로고·꾸미기. 꾸미기 화면에서는 고르는 중인 것(draft)을 보여 준다
+const lookNow = () => ((view === "look" ? draft : brand) || {}).look || {};
 function applyKind(kind) {
-  const [, , glyph] = KINDS[kind] || KINDS.etc, color = applyTheme(kind);   // 색·모서리·숫자 글씨·무늬는 theme.js
+  const [, , glyph] = KINDS[kind] || KINDS.etc, b = (view === "look" ? draft : brand) || {}, look = b.look || {}, color = applyTheme(kind, look);   // 색·모서리·글씨는 theme.js
   const uri = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="' + color
     + '"/><g transform="translate(6 6) scale(.8333)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + glyph + "</g></svg>");
-  for (const img of document.querySelectorAll("img.mark")) img.src = uri;
-  for (const img of document.querySelectorAll("img.kindart")) img.src = "../img/" + (KINDS[kind] ? kind : "etc") + ".webp";
+  for (const img of document.querySelectorAll("img.mark")) img.src = b.logo || uri;
+  const c = coverOf(kind, look), src = c === "none" ? "" : c === "photo" ? b.photo : "../img/cover/" + c + ".webp";
+  for (const img of document.querySelectorAll("img.scene")) { img.hidden = !src; if (src && img.getAttribute("src") !== src) img.src = src; }
   document.querySelector('link[rel="icon"]').href = uri;
 }
 const DAY_FULL = { 월:"월요일", 화:"화요일", 수:"수요일", 목:"목요일", 금:"금요일", 토:"토요일", 일:"일요일" };
 const DAYS = ["월", "화", "수", "목", "금", "토", "일"];
-const TITLES = { inbox: "신청함", plan: "일정", grid: "보강 시간", term: "수업 시간 조사", set: "설정" };
+const TITLES = { inbox: "신청함", plan: "일정", grid: "보강 시간", term: "수업 시간 조사", look: "꾸미기", set: "설정" };
 const VIEWS = Object.keys(TITLES);
 const channel = "BroadcastChannel" in window ? new BroadcastChannel("makeup-" + ACADEMY_CODE) : null;
 const md = (iso) => { const [, m, d] = iso.split("-"); return Number(m) + "/" + Number(d); };
@@ -523,11 +620,11 @@ const dayOf = (iso) => DAYS[(new Date(iso + "T00:00:00Z").getUTCDay() + 6) % 7];
 const digits = (s) => s.replace(/[^0-9]/g, "");
 const phoneText = (s) => { const d = digits(s); return d.length === 11 ? d.slice(0, 3) + "-" + d.slice(3, 7) + "-" + d.slice(7) : s; };
 
-applyKind();
 if (matchMedia("(prefers-reduced-motion: reduce)").matches) { $("loginArt").removeAttribute("autoplay"); $("loginArt").pause(); }
 let key = sessionStorage.getItem("makeup-key-" + SUPABASE_URL) || "";
 let board = null, lastJson = "", view = sessionStorage.getItem("makeup-view") || "inbox", extraTimes = [], tExtraTimes = [], newest = null;
 if (!VIEWS.includes(view)) view = "inbox";
+applyKind();
 let ym = "", sel = "", termN = 0, listN = 0, toastView = "inbox";
 
 async function rpc(name, params) {
@@ -677,14 +774,16 @@ function render() {
   $("navTerm").textContent = todo; $("navTerm").hidden = !todo;
   document.title = (pending ? "(" + pending + ") " : "") + "원장 화면 | " + board.academy;
 
+  $("navTermBtn").hidden = lookNow().termMenu === false; if (view === "term" && $("navTermBtn").hidden) view = "inbox";
   $("title").textContent = TITLES[view];
   $("subtitle").textContent = view === "inbox" ? (pending ? "확인할 보강 신청이 " + pending + "건 있습니다" : "확인할 보강 신청이 없습니다")
     : view === "plan" ? "확정된 보강 " + schedule().length + "건 · 날짜를 누르면 그날 내용이 보입니다"
     : view === "grid" ? "매주 받을 보강 시간과 정원"
+    : view === "look" ? "고르는 대로 미리 보기에 나오고, 저장을 누르면 학부모 화면에 나옵니다"
     : view === "term" ? "응답 " + stu.length + "명 · 배정 전 " + todo + "명" : board.academy;
   for (const b of $("nav").children) b.toggleAttribute("aria-current", false), b.dataset.v === view && b.setAttribute("aria-current", "page");
   for (const v of VIEWS) $("v-" + v).hidden = v !== view;
-  ({ inbox: renderInbox, grid: renderGrid, plan: renderPlan, term: renderTerm, set: renderSet })[view]();
+  ({ inbox: renderInbox, grid: renderGrid, plan: renderPlan, term: renderTerm, look: renderLook, set: renderSet })[view]();
 }
 
 /* ---------- 반(클래스). 반마다 주소의 c 가 달라서, 반을 바꾸면 그 주소로 다시 연다 ---------- */
@@ -730,6 +829,7 @@ function show(v) {
   view = v; sessionStorage.setItem("makeup-view", v);
   if (v === "set") fillSettings();
   if (v === "term") fillTerm();
+  if (v === "look") fillLook();
   showError(""); render(); scrollTo(0, 0);
 }
 
@@ -740,6 +840,7 @@ function emptyCard(name, line1, line2) {
 }
 
 function renderInbox() {
+  arrangeInbox();
   const sched = schedule();
   $("sPending").textContent = pendingOf().length; $("sOk").textContent = sched.length; $("sTerm").textContent = students().length;
   $("statHot").classList.toggle("hot", pendingOf().length > 0);
@@ -984,6 +1085,124 @@ function renderSet() {
   for (const id of ["topic", "topicNew", "topicSave", "topicTest"]) $(id).disabled = !board.canNotify;
   if (!board.canNotify) $("topicState").textContent = "이 저장소에서는 휴대폰 알림을 쓸 수 없습니다";
 }
+/* ---------- 꾸미기: 고르는 동안은 draft 에만 담고, 저장을 눌러야 학부모 화면에 나온다 ---------- */
+const copyOf = (b) => JSON.parse(JSON.stringify(b));
+const dirty = () => !!draft && JSON.stringify(draft) !== JSON.stringify(brand);
+async function loadBrand() {
+  try { brand = await rpc("get_brand", { p_key: undefined }); draft = copyOf(brand); } catch { brand = draft = null; }   // 예전 설치 글이면 이 기능이 없다
+}
+const homeOrder = (k) => { const a = ["hero", "stats", "list"], h = Array.isArray(k.home) ? k.home.filter((x) => a.includes(x)) : []; return [...new Set([...h, ...a])]; };
+const homeShows = (k, id) => !(Array.isArray(k.hide) && k.hide.includes(id));
+function arrangeInbox() {
+  const k = lookNow(), at = homeOrder(k), nums = homeShows(k, "stats"), week = homeShows(k, "week"), next = homeShows(k, "next");
+  for (const [id, key] of [["hero", "hero"], ["stats", "stats"], ["home", "list"]]) $(id).style.order = at.indexOf(key);
+  $("hero").hidden = !homeShows(k, "hero");
+  $("stats").hidden = !nums && !week; $("weekBox").hidden = !week; $("nextBox").hidden = !next;
+  for (const c of $("stats").children) if (c.id !== "weekBox") c.hidden = !nums;
+  $("stats").classList.toggle("nums", !week); $("stats").classList.toggle("only", !nums); $("home").classList.toggle("one", !next);
+}
+function setLook(k, v) { if (v === "" || v == null || v === true) delete draft.look[k]; else draft.look[k] = v; paintLook(); }
+const COVER_NAMES = { music: "피아노", study: "책과 공책", lang: "지구본", sports: "도복", art: "붓과 팔레트", code: "노트북", lesson: "두 의자", etc: "꽃과 책", none: "그림 없이", photo: "우리 사진" };
+for (const c in COVER_NAMES) {
+  const b = el("button"), i = el("i"); b.type = "button"; b.dataset.c = c;
+  if (THEMES[c]) { const im = el("img"); im.alt = ""; im.loading = "lazy"; im.src = "../img/cover/" + c + ".webp"; i.append(im); }
+  b.append(i, COVER_NAMES[c]);
+  b.onclick = () => { if (c === "photo" && !draft.photo) return $("photoFile").click(); setLook("cover", c === board.kind ? "" : c); };
+  $("covers").append(b);
+}
+{ const auto = el("button", "그림에 맞춤", "auto"); auto.type = "button"; auto.dataset.c = ""; $("sws").append(auto);
+  for (const c of [...new Set(Object.values(THEMES).map((t) => t.accent))]) { const b = el("button"); b.type = "button"; b.dataset.c = c; b.style.setProperty("--c", c); b.setAttribute("aria-label", "색 " + c); $("sws").append(b); }
+  for (const b of $("sws").children) b.onclick = () => setLook("color", b.dataset.c);
+  const l = el("label", "직접 고르기"), n = el("input"); n.type = "color"; n.id = "lColor"; n.oninput = () => setLook("color", n.value); l.append(n); $("sws").append(l); }
+for (const g of document.querySelectorAll(".segs")) for (const b of g.children) b.onclick = () => setLook(g.dataset.k, b.dataset.val);
+for (const c of document.querySelectorAll("[data-on]")) c.onchange = () => setLook(c.dataset.on, c.checked);
+$("lTitle").oninput = () => setLook("title", $("lTitle").value.trim());
+$("lStart").onchange = () => setLook("start", $("lStart").value);
+$("lName").oninput = () => { draft.name = $("lName").value; paintLook(); };
+$("lTag").oninput = () => { draft.tagline = $("lTag").value; paintLook(); };
+// 큰 사진도 그대로 고를 수 있게 이 기기에서 작게 줄여 넣는다. 투명한 로고는 투명한 채로 둔다
+async function shrink(file, max, limit) {
+  const url = URL.createObjectURL(file), im = new Image();
+  try { im.src = url; await im.decode(); } catch { throw new Error("이 파일은 그림으로 열 수 없습니다. PNG 나 JPG 파일을 골라 주세요"); } finally { URL.revokeObjectURL(url); }
+  const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = el("canvas"), g = c.getContext("2d");
+  c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+  g.drawImage(im, 0, 0, c.width, c.height);
+  let out = c.toDataURL("image/png"); if (out.length <= limit) return out;
+  g.globalCompositeOperation = "destination-over"; g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  for (let q = .86; q > .3 && (out = c.toDataURL("image/jpeg", q)).length > limit; q -= .12);
+  return out;
+}
+const picker = (input, key, max, limit) => { $(input).onchange = async (ev) => {
+  const f = ev.target.files[0]; ev.target.value = ""; if (!f) return;
+  try { draft[key] = await shrink(f, max, limit); if (key === "photo") draft.look.cover = "photo"; paintLook(); } catch (e) { $("lookState").textContent = e.message; }
+}; };
+picker("logoFile", "logo", 320, 150000); picker("photoFile", "photo", 1200, 400000);
+$("logoPick").onclick = () => $("logoFile").click();
+$("logoDrop").onclick = () => { draft.logo = ""; paintLook(); };
+function paintLook() {
+  const k = draft.look, cover = coverOf(board.kind, k), press = (b, on) => b.setAttribute("aria-pressed", on);
+  applyKind(board.kind);
+  $("lLogo").hidden = $("logoDrop").hidden = !draft.logo; $("lNoLogo").hidden = !!draft.logo; if (draft.logo) $("lLogo").src = draft.logo;
+  for (const b of $("covers").children) press(b, b.dataset.c === cover);
+  const ph = $("covers").querySelector('[data-c="photo"] i'); ph.classList.toggle("add", !draft.photo);
+  if (draft.photo) { const im = el("img"); im.alt = ""; im.style.objectPosition = "center"; im.src = draft.photo; ph.replaceChildren(im); } else ph.replaceChildren(icon("plus"));
+  $("covers").lastChild.lastChild.textContent = draft.photo ? "우리 사진" : "사진 넣기";
+  for (const b of $("sws").querySelectorAll("button")) press(b, b.dataset.c === (k.color || ""));
+  const now = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+  $("lColor").value = k.color || now; $("colorNote").hidden = !k.color || now === k.color;
+  for (const g of document.querySelectorAll(".segs")) for (const b of g.children) press(b, b.dataset.val === (k[g.dataset.k] || ""));
+  for (const c of document.querySelectorAll("[data-on]")) c.checked = k[c.dataset.on] !== false;
+  // 신청함 구성
+  const at = homeOrder(k), PARTS = { hero: [["hero", "오늘 보강"]], stats: [["stats", "숫자 요약"], ["week", "앞으로 7일"]], list: [["", "신청 목록"], ["next", "다가오는 보강"]] };
+  const focus = document.activeElement && document.activeElement.dataset.mv;
+  $("ords").replaceChildren(...at.map((g, i) => {
+    const li = el("li"), box = el("div");
+    for (const [id, name] of PARTS[g]) {
+      const l = el("label", null, "ck"), c = el("input"); c.type = "checkbox"; c.checked = !id || homeShows(k, id); c.disabled = !id;
+      c.onchange = () => { const h = new Set(Array.isArray(k.hide) ? k.hide : []); c.checked ? h.delete(id) : h.add(id); setLook("hide", h.size ? [...h] : ""); };
+      l.append(c, id ? name : name + " (항상 보임)"); box.append(l);
+    }
+    li.append(box);
+    for (const [d, ic, say] of [[-1, "up", "위로"], [1, "dn", "아래로"]]) {
+      const b = el("button", null, "btn sm"); b.type = "button"; b.append(icon(ic)); b.dataset.mv = g + d; b.setAttribute("aria-label", PARTS[g][0][1] + " " + say); b.disabled = !at[i + d];
+      b.onclick = () => { const a = [...at]; [a[i], a[i + d]] = [a[i + d], a[i]]; setLook("home", a); };
+      li.append(b);
+    }
+    return li;
+  }));
+  if (focus) { const b = $("ords").querySelector('[data-mv="' + focus + '"]'); if (b) b.focus(); }
+  const starts = VIEWS.filter((v) => ["inbox", "plan", "grid", "term"].includes(v) && (v !== "term" || k.termMenu !== false));
+  $("lStart").replaceChildren(...starts.map((v) => { const o = el("option", TITLES[v]); o.value = v === "inbox" ? "" : v; return o; })); $("lStart").value = starts.includes(k.start) ? k.start : "";
+  $("navTermBtn").hidden = k.termMenu === false;
+  $("lookState").textContent = dirty() ? "아직 저장하지 않았습니다" : ""; $("lookUndo").disabled = !dirty();
+  const w = $("pv").contentWindow; if (w && w.showLook) w.showLook({ ...draft, className: board.klass || "" });
+}
+function fillLook() {
+  $("lookOld").hidden = !!brand; $("lookWrap").hidden = !brand; if (!brand) return;
+  $("lName").value = draft.name; $("lTag").value = draft.tagline; $("lTitle").value = draft.look.title || "";
+  const f = $("pv"); if (!f.src) { f.onload = paintLook; f.src = "../" + (LINK ? LINK + "&" : "?") + "preview=1"; }
+  const cs = (board.classes || []).filter((c) => !c.main); $("nameCard").hidden = !cs.length;
+  $("names").replaceChildren(...cs.map((c) => {
+    const li = el("li"), n = el("input", null, "grow"), b = btn("바꾸기", ""), st = el("span", null, "muted"); n.value = c.name; n.maxLength = 20; n.setAttribute("aria-label", c.name + " 반 이름"); st.setAttribute("role", "status");
+    b.onclick = async () => {
+      try { await rpc("rename_class", { p_code: c.code, p_name: n.value }); c.name = n.value.trim(); st.textContent = "바꿨습니다"; take(await rpc("get_admin_board", {})); if (channel) channel.postMessage("refresh"); }
+      catch (e) { st.textContent = e.message; }
+    };
+    n.onkeydown = (ev) => { if (ev.key === "Enter") b.click(); };
+    li.append(n, b, st); return li;
+  }));
+  paintLook();
+}
+function renderLook() { if (brand) applyKind(board.kind); }
+$("lookSave").onclick = async () => {
+  try {
+    brand = await rpc("save_brand", { p_name: draft.name, p_tagline: draft.tagline, p_logo: draft.logo, p_photo: draft.photo, p_look: draft.look }); draft = copyOf(brand);
+    take(await rpc("get_admin_board", {})); fillLook(); $("lookState").textContent = "저장했습니다. 학부모 화면에 바로 나옵니다";
+    if (channel) channel.postMessage("refresh");
+  } catch (e) { $("lookState").textContent = e.message; }
+};
+$("lookUndo").onclick = () => { draft = copyOf(brand); fillLook(); };
+$("lookReset").onclick = () => { draft.look = {}; fillLook(); $("lookState").textContent = "기본 모양입니다. 저장을 눌러야 적용됩니다"; };
 function fillSettings() {
   $("sKind").value = board.kind; $("sNotice").value = board.notice; $("sMax").value = board.maxPick; $("sWeeks").value = board.weeks; $("topic").value = board.notifyTopic;
   $("savedBasic").textContent = ""; $("topicState").textContent = "";
@@ -1002,7 +1221,9 @@ async function enter() {
     const b = await rpc("get_admin_board", {});
     sessionStorage.setItem("makeup-key-" + SUPABASE_URL, key);
     $("login").hidden = true; $("app").hidden = false;
-    take(b); if (view === "set") fillSettings(); if (view === "term") fillTerm();
+    await loadBrand();
+    if (brand && !sessionStorage.getItem("makeup-view") && VIEWS.includes(brand.look.start)) view = brand.look.start;
+    take(b); if (view === "set") fillSettings(); if (view === "term") fillTerm(); if (view === "look") fillLook();
   } catch (e) { logout(e.message); }
 }
 
